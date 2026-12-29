@@ -8,9 +8,10 @@ import { parseListState, type ListState } from './state';
 export type ExportColumn<Row> = {
   /** Message key of the heading, for example `customers.fields.name`. */
   label: string;
-  value: (row: Row) => string | number | null | undefined;
-  /** Numbers stay numbers in Excel, with two decimals for money. */
-  type?: 'text' | 'number' | 'money';
+  /** `text` translates a message key, for example a status. It gives back the key when there is no such text. */
+  value: (row: Row, text: (key: string) => string) => string | number | null | undefined;
+  /** Numbers and days (`2026-01-31`) stay what they are in Excel, so they can be added up and sorted. */
+  type?: 'text' | 'number' | 'money' | 'day';
   width?: number;
 };
 

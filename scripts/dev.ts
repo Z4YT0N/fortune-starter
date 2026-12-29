@@ -19,7 +19,8 @@ if (LOCAL_POSTGRES === 'true') {
   stopDatabase = server.stop;
 }
 try {
-  await runMigrations(DATABASE_MIGRATION_URL!, DATABASE_URL!);
+  const count = await runMigrations(DATABASE_MIGRATION_URL!, DATABASE_URL!);
+  if (count) console.log(`Applied ${count} new migration${count === 1 ? '' : 's'}.`);
 } catch (error) {
   await stopDatabase();
   throw error;

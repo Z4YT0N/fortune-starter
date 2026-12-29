@@ -12,6 +12,7 @@ import { Money } from '@/components/values';
 import type { DocumentInputValues, LineInputValues } from '@/core/documents/input';
 import type { TaxRate } from '@/core/documents/tax-rates';
 import { withForm } from '@/lib/form';
+import { useErrorOf } from '@/lib/form-context';
 import { calculateDocument, isDecimal, trimDecimal, type DocumentTotals, type TaxLeft } from '@/lib/money';
 import { localName, normalizeNumber } from '@/lib/text';
 import { cn } from '@/lib/utils';
@@ -61,6 +62,11 @@ export function previewTotals(values: EditorValues, rates: Map<string, TaxRate>,
 }
 
 const GRID = 'md:grid md:grid-cols-[minmax(12rem,1fr)_5rem_5.5rem_7rem_4.5rem_8.5rem_7rem_4rem] md:items-start md:gap-1.5';
+
+function LineError({ meta }: { meta: { isTouched: boolean; isValid: boolean; errors: unknown[] } }) {
+  const message = useErrorOf()(meta);
+  return message && <p className='mt-0.5 text-xs text-destructive'>{message}</p>;
+}
 
 type EditorProps = {
   taxRates: TaxRate[];
@@ -127,6 +133,7 @@ export const LinesEditor = withForm({
                               });
                             }}
                           />
+                          <LineError meta={field.state.meta} />
                         </div>
                       )}
                     </form.Field>
@@ -154,6 +161,7 @@ export const LinesEditor = withForm({
                               autoComplete='off'
                               className={cn('px-2', name === 'unit' && 'rtl:text-right')}
                             />
+                            <LineError meta={field.state.meta} />
                           </label>
                         )}
                       </form.Field>

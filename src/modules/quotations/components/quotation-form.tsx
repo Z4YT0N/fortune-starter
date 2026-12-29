@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import type { TaxRate } from '@/core/documents/tax-rates';
 import { submitProps, useActionForm } from '@/lib/form';
 import { CURRENCIES } from '@/lib/money';
-import { CustomerPicker } from '@/modules/invoicing/components/editor/customer-picker';
+import { CustomerPicker } from '@/modules/customers/components/customer-picker';
 import { LinesEditor } from '@/modules/invoicing/components/editor/lines-editor';
 import { saveQuotation } from '../actions';
 import { quotationInput, type QuotationFormValues } from '../input';

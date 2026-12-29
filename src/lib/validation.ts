@@ -17,7 +17,8 @@ z.config({
       case 'too_big':
         return issue.origin === 'string' ? 'too_long' : 'too_high';
       case 'invalid_format':
-        return issue.format === 'email' ? 'email' : 'invalid';
+        // Nothing chosen or typed is a missing value, not a wrong one.
+        return issue.input === '' ? 'required' : issue.format === 'email' ? 'email' : 'invalid';
       default:
         return 'invalid';
     }

@@ -11,11 +11,11 @@ import { Name } from '@/components/values';
 import { usePicker } from '@/hooks/use-picker';
 import { useFieldContext, useFieldError } from '@/lib/form-context';
 import { localName } from '@/lib/text';
-import { CustomerForm } from '@/modules/customers/components/customer-form';
+import { CustomerForm } from './customer-form';
 
 type Item = { id: string; name: string; nameEn?: string | null; phone?: string | null; vatNumber?: string | null };
 
-/** Finds a customer by name, phone or VAT number, or adds one without leaving the document. */
+/** A form field: finds a customer by name, phone or VAT number, or adds one without leaving the form. */
 export function CustomerPicker({ initial, canCreate, disabled }: { initial: Item | null; canCreate: boolean; disabled?: boolean }) {
   const t = useTranslations('documents');
   const locale = useLocale();

@@ -9,14 +9,27 @@ import { existsSync } from 'node:fs';
 import pg from 'pg';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
-const { values } = parseArgs({ options: { name: { type: 'string' }, email: { type: 'string' }, org: { type: 'string' }, 'org-en': { type: 'string' } } });
+const { values } = parseArgs({
+  options: { name: { type: 'string' }, email: { type: 'string' }, org: { type: 'string' }, 'org-en': { type: 'string' }, help: { type: 'boolean' } }
+});
+if (values.help) {
+  console.log(`Creates the first owner and the company. Asks for what is not given:
+  --name "..."  --email "..."  --org "company name"  --org-en "its English name"
+  The password is asked for, or read from ADMIN_PASSWORD.`);
+  process.exit(0);
+}
 
 const prompt = createInterface({ input: process.stdin, output: process.stdout });
-const ask = async (label: string, given?: string) => given || (await prompt.question(`${label}: `)).trim();
+const ask = async (label: string, given?: string) => {
+  if (given !== undefined) return given;
+  if (!process.stdin.isTTY) throw new Error(`"${label}" is missing, and there is no terminal to ask in. See: pnpm create-admin --help`);
+  return (await prompt.question(`${label}: `)).trim();
+};
 
 /** Reads the password from ADMIN_PASSWORD, or asks without showing it. */
 async function askPassword() {
   if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
+  if (!process.stdin.isTTY) throw new Error('Set ADMIN_PASSWORD, because there is no terminal to ask in.');
   const output = process.stdout as NodeJS.WriteStream & { write: (text: string) => boolean };
   const write = output.write.bind(output);
   write('Password (10 characters or more): ');
@@ -59,10 +72,11 @@ try {
     console.log(`${process.env.APP_URL}/invite/${token}`);
   } else {
     const org = await ask('Company name', values.org);
+    const orgEn = await ask('Company name in English (may stay empty)', values['org-en']);
     const password = await askPassword();
     if (password.length < 10) throw new Error('The password needs at least 10 characters.');
     const { createOwner } = await import('./lib/accounts');
-    await createOwner({ name, email, password }, { name: org, nameEn: values['org-en'] });
+    await createOwner({ name, email, password }, { name: org, nameEn: orgEn || undefined });
     console.log(`Done. Sign in at ${process.env.APP_URL} as ${email}.`);
   }
 } finally {

@@ -6,8 +6,9 @@ A business system for Saudi companies: Arabic first, permissions checked twice, 
 ## Before you write code
 
 - A new business area is a module: follow `docs/guides/new-entity.md`. Its code is complete; copy it.
-- Look at the module that already does something similar. `quotations` for priced documents, `invoicing` for rules in the
-  database, jobs and integrations, `reports` for calculations over many rows.
+- Look at the module that already does something similar. `customers` for a plain list and form, `invoicing` for priced
+  documents, rules in the database, jobs and integrations, `reports` (if the project kept it) for calculations over many
+  rows.
 - Search `src/components`, `src/lib` and `src/hooks` before you write a helper.
 
 ## Rules that must hold

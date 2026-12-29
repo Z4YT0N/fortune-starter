@@ -10,7 +10,7 @@ import { submitProps, useActionForm } from '@/lib/form';
 import { CURRENCIES, type TaxLeft } from '@/lib/money';
 import { saveInvoice } from '../actions';
 import { CREDIT_REASONS, invoiceInput, type InvoiceFormValues } from '../input';
-import { CustomerPicker } from './editor/customer-picker';
+import { CustomerPicker } from '@/modules/customers/components/customer-picker';
 import { LinesEditor } from './editor/lines-editor';
 
 export type InvoiceFormProps = {

@@ -43,7 +43,7 @@ for (const [, mode, file, content] of guide.matchAll(/^```\w+ (file|merge)=(.+)\
 }
 if (files < 12) throw new Error(`Only ${files} code blocks were found in the guide.`);
 
-// Step 10, by hand in the guide.
+// Step 11, by hand in the guide.
 const edit = (file: string, ...pairs: [RegExp, string][]) => {
   let text = readFileSync(at(file), 'utf8');
   for (const [find, replacement] of pairs) {
@@ -56,24 +56,24 @@ for (const [file, part] of [
   ['index', 'module'],
   ['server', 'server']
 ]) {
-  edit(`src/modules/${file}.ts`, [/(import type .*\n)/, `$1import suppliers from './suppliers/${part}';\n`], [/(= \[)([^\]]*\];)/, '$1suppliers, $2']);
+  edit(`src/modules/${file}.ts`, [/(import type .*\n)/, `$1import visits from './visits/${part}';\n`], [/(= \[)([^\]]*\];)/, '$1visits, $2']);
 }
-writeFileSync(at('src/modules/schema.ts'), `${readFileSync(at('src/modules/schema.ts'), 'utf8')}export * from './suppliers/schema';\n`);
+writeFileSync(at('src/modules/schema.ts'), `${readFileSync(at('src/modules/schema.ts'), 'utf8')}export * from './visits/schema';\n`);
 edit(
   'src/modules/messages.ts',
-  [/(import type .*\n)/, `$1import type suppliers from './suppliers/messages/ar.json';\n`],
-  [/(export type ModuleMessages = \{\n)/, '$1  suppliers: typeof suppliers;\n'],
-  [/(const loaders: .* = \{\n)/, '$1  suppliers: (locale) => import(`./suppliers/messages/${locale}.json`),\n']
+  [/(import type .*\n)/, `$1import type visits from './visits/messages/ar.json';\n`],
+  [/(export type ModuleMessages = \{\n)/, '$1  visits: typeof visits;\n'],
+  [/(const loaders: .* = \{\n)/, '$1  visits: (locale) => import(`./visits/messages/${locale}.json`),\n']
 );
 
 const run = (label: string, args: string[]) => {
   console.log(`\n${label}`);
   execFileSync(process.execPath, args, { cwd: copy, stdio: 'inherit' });
 };
-run('Migration', ['node_modules/drizzle-kit/bin.cjs', 'generate', '--name', 'suppliers']);
+run('Migration', ['node_modules/drizzle-kit/bin.cjs', 'generate', '--name', 'visits']);
 run('Type check', ['node_modules/typescript/bin/tsc', '--noEmit']);
 run('Lint', ['node_modules/oxlint/bin/oxlint', '--deny-warnings', 'src']);
-run('Format', ['node_modules/oxfmt/bin/oxfmt', '--check', 'src/modules/suppliers', 'src/app/(app)/suppliers']);
+run('Format', ['node_modules/oxfmt/bin/oxfmt', '--check', 'src/modules/visits', 'src/app/(app)/visits']);
 run('Tests', ['node_modules/vitest/vitest.mjs', 'run', '--project', 'unit', '--project', 'integration']);
 if (process.argv.includes('--keep')) console.log(`The copy is in ${copy}`);
 else rmSync(copy, { recursive: true, force: true });

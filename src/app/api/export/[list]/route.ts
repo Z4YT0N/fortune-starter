@@ -19,8 +19,9 @@ export const GET = defineRoute({ permission: null }, async ({ request, ctx, para
   if (chosen && !chosen.success) throw new AppError('invalid_input');
   const rows = await loadForExport(ctx, list, search, chosen?.data);
   const t = await getTranslations();
+  const name = t(`permissions.areas.${list.permission.split('.')[0]}` as 'team.name');
   await withOrg(ctx, (tx) =>
-    audit(tx, actorOf(ctx), { action: 'list.exported', entity: { type: 'list', label: list.key }, changes: { rows: { to: rows.length } } })
+    audit(tx, actorOf(ctx), { action: 'list.exported', entity: { type: 'list', label: name }, changes: { rows: { to: rows.length } } })
   );
-  return excelResponse(ctx, { name: list.key, sheet: t(`permissions.areas.${list.permission.split('.')[0]}` as 'team.name'), columns: list.export, rows });
+  return excelResponse(ctx, { name: list.key, sheet: name, columns: list.export, rows });
 });

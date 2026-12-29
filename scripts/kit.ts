@@ -77,6 +77,9 @@ function writeBrand(color: string, logo: string | null) {
 
 type Manifest = { key: string; requires: string[]; routes: string[] };
 
+/** What the kit itself brings. A module that the project added is never removed without being named. */
+const SHIPPED = ['customers', 'catalog', 'quotations', 'invoicing', 'reports'];
+
 const installed = () => [...read('src/modules/index.ts').matchAll(/from '\.\/([\w-]+)\/module'/g)].map((match) => match[1]);
 
 /** Read as text, because the real file imports icons and types that only the app can load. */
@@ -173,7 +176,7 @@ function init() {
   const missing = modules.filter((key) => !installed().includes(key));
   if (missing.length) stop(`Not in this copy: ${missing.join(', ')}. Installed: ${installed().join(', ')}. A removed module comes back from git.`);
 
-  removeModules(installed().filter((key) => !modules.includes(key)));
+  removeModules(installed().filter((key) => SHIPPED.includes(key) && !modules.includes(key)));
 
   edit('src/config/app.ts', /(?<=appConfig: AppConfig = \{\n)  name: .*\n  nameEn: .*\n/, `  name: ${quoted(name)},\n  nameEn: ${quoted(nameEn)},\n`);
   edit('src/config/app.ts', /organisations: '(single|multi)',/, `organisations: '${organisations}',`);
@@ -198,7 +201,7 @@ function init() {
   const onWhite = contrast(color, '#ffffff');
   console.log(`\n${nameEn} is ready. Text on ${color} is ${textOn(color)}, contrast ${contrast(color, textOn(color)).toFixed(1)}.`);
   if (onWhite < 4.5) console.log(`${color} is light (contrast ${onWhite.toFixed(1)} on white), so links use a darker shade of it.`);
-  console.log(`Modules: ${installed().join(', ') || 'none'}. Next: pnpm dev, and in a second terminal pnpm db:seed.\n`);
+  console.log(`Modules: ${installed().join(', ') || 'none'}. Next: pnpm dev, and in a second terminal pnpm create-admin, or pnpm db:seed for demo data.\n`);
 }
 
 /** The edits above are made on text; this puts them in the project's format. */

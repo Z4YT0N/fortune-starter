@@ -6,13 +6,13 @@
 | Key | Meaning |
 |---|---|
 | `name`, `nameEn` | The system's name in the menu, browser tab and e-mails |
-| `slug` | Package and database name: small letters, digits, hyphens |
+| `slug` | Package name, and the database name that `.env.example` suggests for the server: small letters, digits, hyphens |
 | `color` | The client's main colour. The other colours, both themes, e-mails and PDFs follow it |
 | `logo` | Path to an `.svg`, `.png` or `.webp`, or `null` for a simple mark in the client's colour. It appears on the menu's colour, so give a version that is readable there |
 | `locales` | The first one is the default. With one language the switch disappears |
 | `organisations` | `single`: one company, and no screen mentions organisations. `multi`: people belong to several and switch |
 | `currency`, `timezone`, `country` | Defaults of a new organisation. The currency of the books cannot change after the first invoice |
-| `modules` | What stays. `quotations` and `reports` need `invoicing`; `invoicing` needs `customers` and `catalog` |
+| `modules` | Which of the kit's own modules stay. `quotations` and `reports` need `invoicing`; `invoicing` needs `customers` and `catalog`. Modules you add yourself are not listed and never touched |
 
 Printed documents carry the logo and details from the settings page, not from here.
 

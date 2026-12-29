@@ -54,7 +54,8 @@ export function TextField({ label, description, required, ltr, className, ...pro
           value={field.state.value ?? ''}
           onBlur={field.handleBlur}
           onChange={(event) => field.handleChange(event.target.value)}
-          dir={ltr ? 'ltr' : 'auto'}
+          // An empty field with `auto` would put its placeholder on the left, also in Arabic.
+          dir={ltr ? 'ltr' : field.state.value ? 'auto' : undefined}
           // An empty Latin field still starts where the reader's eye is.
           className={cn(ltr && 'rtl:text-right', className)}
         />
@@ -98,7 +99,7 @@ export function TextareaField({
       {(control) => (
         <Textarea
           {...control}
-          dir='auto'
+          dir={field.state.value ? 'auto' : undefined}
           {...props}
           name={field.name}
           value={field.state.value ?? ''}

@@ -6,6 +6,7 @@ import EmbeddedPostgres from 'embedded-postgres';
 import { existsSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import pg from 'pg';
 
 const OWNER = { user: 'postgres', password: 'postgres' };
 
@@ -47,8 +48,12 @@ export async function startLocalPostgres(options: { dir: string; port: number; d
     await server.start();
   }
 
-  const client = server.getPgClient('postgres', '127.0.0.1');
-  await client.connect();
+  const client = new pg.Client({ ...OWNER, host: '127.0.0.1', port: options.port, database: 'postgres', connectionTimeoutMillis: 15_000 });
+  await client.connect().catch((error: Error) => {
+    throw new Error(
+      `Port ${options.port} is in use, but it does not answer as the local Postgres (${error.message}). Stop what uses the port, or choose another one.`
+    );
+  });
   const found = await client.query('select 1 from pg_database where datname = $1', [options.database]);
   if (!found.rowCount) await client.query(`create database ${client.escapeIdentifier(options.database)}`);
   await client.end();

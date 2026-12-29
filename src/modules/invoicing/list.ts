@@ -2,7 +2,7 @@ import 'server-only';
 import { and, count, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { defineList } from '@/core/lists/define-list';
 import { currencyExponent, minorToDecimal } from '@/lib/money';
-import { formatDay, isDay, todayIn } from '@/lib/dates';
+import { isDay, todayIn } from '@/lib/dates';
 import { invoiceBalances, invoices, payments } from './schema';
 
 /** What a person calls the state of an invoice. `overdue` is not stored: it depends on the day. */
@@ -101,8 +101,9 @@ export const invoicesList = defineList({
   export: [
     { label: 'invoicing.fields.number', value: (row) => row.number, width: 20 },
     { label: 'invoicing.fields.customer', value: (row) => row.buyer.name, width: 32 },
-    { label: 'invoicing.fields.issueDate', value: (row) => formatDay(row.issueDate), width: 14 },
-    { label: 'invoicing.fields.dueDate', value: (row) => formatDay(row.dueDate), width: 14 },
+    { label: 'invoicing.fields.state', value: (row, text) => text(`invoicing.states.${row.state}`), width: 14 },
+    { label: 'invoicing.fields.issueDate', value: (row) => row.issueDate, type: 'day', width: 14 },
+    { label: 'invoicing.fields.dueDate', value: (row) => row.dueDate, type: 'day', width: 14 },
     { label: 'invoicing.fields.currency', value: (row) => row.currency, width: 8 },
     // A credit note takes money away, so it is negative in a column people will add up.
     { label: 'invoicing.fields.taxable', value: (row) => sign(row) * money(row.taxableTotal, row.currency), type: 'money', width: 16 },
@@ -156,7 +157,7 @@ export const paymentsList = defineList({
   count: async (tx, where) => (await tx.select({ n: count() }).from(payments).innerJoin(invoices, eq(invoices.id, payments.invoiceId)).where(where))[0].n,
   export: [
     { label: 'invoicing.fields.receipt', value: (row) => row.number, width: 18 },
-    { label: 'invoicing.fields.paidOn', value: (row) => formatDay(row.paidOn), width: 14 },
+    { label: 'invoicing.fields.paidOn', value: (row) => row.paidOn, type: 'day', width: 14 },
     { label: 'invoicing.fields.number', value: (row) => row.invoiceNumber, width: 20 },
     { label: 'invoicing.fields.customer', value: (row) => row.buyer.name, width: 32 },
     { label: 'invoicing.fields.reference', value: (row) => row.reference, width: 20 },

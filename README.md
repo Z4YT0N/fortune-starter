@@ -25,7 +25,8 @@ pnpm db:seed
 That creates a fictional company with a year of invoices, and prints the accounts with their password. Sign in as
 `owner@ofoq.example`. E-mails and WhatsApp messages are not sent; read them at <http://localhost:3000/dev/outbox>.
 
-To start again with an empty database, stop `pnpm dev` and delete the folder `.data`.
+To start again from nothing, stop `pnpm dev` and delete the folder `.data`. It holds the database, uploaded files and
+messages.
 
 ## Start a client's project
 
@@ -35,6 +36,7 @@ To start again with an empty database, stop `pnpm dev` and delete the folder `.d
    git clone --depth 1 <address of this repository> my-client
    cd my-client
    rm -rf .git && git init
+   git add -A && git commit -m "Start from fortune-starter"
    pnpm install
    ```
 
@@ -43,15 +45,16 @@ To start again with an empty database, stop `pnpm dev` and delete the folder `.d
 2. Describe the client in `project.json`: name, colour, logo, languages, modules to keep.
    [Every key is explained here](docs/guides/new-project.md).
 
-3. Apply it and look at the result:
+3. Apply it. `git diff` shows what changed; then look at the result:
 
    ```bash
    pnpm kit init
    pnpm dev
    ```
 
-4. With `pnpm dev` running, create the client's own first account in a second terminal, or use `pnpm db:seed` for demo
-   data:
+4. With `pnpm dev` running, create the client's company and its first account in a second terminal. It asks for a name,
+   an e-mail address, the company's name and a password of 10 characters or more. For demo data use `pnpm db:seed`
+   instead:
 
    ```bash
    pnpm create-admin

@@ -447,6 +447,20 @@
       "validityDays": "Validity",
       "overdueReminders": "Overdue reminders",
       "reminderEveryDays": "Reminder interval"
+    },
+    "values": {
+      "email": "E-mail",
+      "whatsapp": "WhatsApp",
+      "business": "Business",
+      "individual": "Individual",
+      "product": "Product",
+      "service": "Service",
+      "percent": "Percent",
+      "amount": "Amount",
+      "ar": "Arabic",
+      "bilingual": "Arabic and English",
+      "true": "Yes",
+      "false": "No"
     }
   },
   "jobs": {

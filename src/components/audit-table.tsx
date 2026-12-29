@@ -69,14 +69,15 @@ const Actor = ({ name, email }: { name: string; email: string | null }) => (
   </>
 );
 
-const show = (value: unknown, comma: string): string =>
+/** A code such as `cancelled` or `email` is shown as its text, if `audit.values` has one. */
+const show = (value: unknown, comma: string, text: (code: string) => string): string =>
   value === null || value === undefined || value === ''
     ? '-'
     : Array.isArray(value)
-      ? value.map((item) => show(item, comma)).join(comma) || '-'
+      ? value.map((item) => show(item, comma, text)).join(comma) || '-'
       : typeof value === 'object'
         ? JSON.stringify(value)
-        : String(value);
+        : text(String(value));
 
 function Changes({ changes }: { changes: AuditChanges }) {
   const t = useTranslations('audit');
@@ -84,6 +85,7 @@ function Changes({ changes }: { changes: AuditChanges }) {
   const comma = useTranslations('common')('comma');
   const label = (key: string) =>
     t.has(`fields.${key}` as 'fields.total') ? t(`fields.${key}` as 'fields.total') : party.has(key as 'name') ? party(key as 'name') : key;
+  const text = (code: string) => (/^\w+$/.test(code) && t.has(`values.${code}` as 'values.email') ? t(`values.${code}` as 'values.email') : code);
   const entries = Object.entries(changes);
   return (
     <Popover>
@@ -106,10 +108,10 @@ function Changes({ changes }: { changes: AuditChanges }) {
                   {label(key)}
                 </th>
                 <td className='px-3 py-1.5 break-words text-muted-foreground'>
-                  <Name>{show(change.from, comma)}</Name>
+                  <Name>{show(change.from, comma, text)}</Name>
                 </td>
                 <td className='px-3 py-1.5 break-words'>
-                  <Name>{show(change.to, comma)}</Name>
+                  <Name>{show(change.to, comma, text)}</Name>
                 </td>
               </tr>
             ))}

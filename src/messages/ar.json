@@ -447,6 +447,20 @@
       "validityDays": "مدة الصلاحية",
       "overdueReminders": "التذكير بالمتأخرات",
       "reminderEveryDays": "تكرار التذكير"
+    },
+    "values": {
+      "email": "بريد إلكتروني",
+      "whatsapp": "واتساب",
+      "business": "منشأة",
+      "individual": "فرد",
+      "product": "منتج",
+      "service": "خدمة",
+      "percent": "نسبة",
+      "amount": "مبلغ",
+      "ar": "العربية",
+      "bilingual": "العربية والإنجليزية",
+      "true": "نعم",
+      "false": "لا"
     }
   },
   "jobs": {

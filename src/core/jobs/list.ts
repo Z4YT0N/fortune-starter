@@ -38,7 +38,7 @@ export const jobsList = defineList({
   count: async (tx, where) => (await tx.select({ n: count() }).from(jobs).where(where))[0].n,
   export: [
     { label: 'jobs.type', value: (row) => row.type, width: 28 },
-    { label: 'jobs.status', value: (row) => row.status, width: 12 },
+    { label: 'jobs.status', value: (row, text) => text(`jobs.statuses.${row.status}`), width: 12 },
     { label: 'jobs.attempts', value: (row) => row.attempts, type: 'number', width: 10 },
     { label: 'jobs.error', value: (row) => row.lastError, width: 60 }
   ]

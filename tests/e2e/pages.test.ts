@@ -64,7 +64,8 @@ describe.each([
         (links, start) => links.map((link) => link.getAttribute('href')!).find((href) => new RegExp(`^${start}/[0-9a-f-]{36}$`).test(href)),
         list
       );
-      await check(first!);
+      if (!first) throw new Error(`${list} shows no record to open. Add demo data in the module's seed.ts.`);
+      await check(first);
     }
   });
 

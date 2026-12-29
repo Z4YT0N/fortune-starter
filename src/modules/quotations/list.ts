@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, or, type SQL } from 'drizzle-orm';
 import { defineList } from '@/core/lists/define-list';
-import { formatDay, isDay, todayIn } from '@/lib/dates';
+import { isDay, todayIn } from '@/lib/dates';
 import { currencyExponent, minorToDecimal } from '@/lib/money';
 import type { QuotationState } from './input';
 import { quotations } from './schema';
@@ -74,8 +74,8 @@ export const quotationsList = defineList({
   export: [
     { label: 'quotations.fields.number', value: (row) => row.number, width: 20 },
     { label: 'quotations.fields.customer', value: (row) => row.buyer.name, width: 32 },
-    { label: 'quotations.fields.issueDate', value: (row) => formatDay(row.issueDate), width: 14 },
-    { label: 'quotations.fields.validUntil', value: (row) => formatDay(row.validUntil), width: 14 },
+    { label: 'quotations.fields.issueDate', value: (row) => row.issueDate, type: 'day', width: 14 },
+    { label: 'quotations.fields.validUntil', value: (row) => row.validUntil, type: 'day', width: 14 },
     { label: 'quotations.fields.currency', value: (row) => row.currency, width: 8 },
     { label: 'quotations.fields.total', value: (row) => Number(minorToDecimal(row.total, currencyExponent(row.currency))), type: 'money', width: 16 }
   ]

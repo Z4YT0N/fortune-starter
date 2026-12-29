@@ -35,7 +35,7 @@ const people = [
 const owner = new pg.Client({ connectionString: process.env.DATABASE_MIGRATION_URL });
 await owner.connect();
 if ((await owner.query('select 1 from organisations limit 1')).rowCount) {
-  console.error('This database already has an organisation. For a fresh start stop the server and delete .data/postgres.');
+  console.error('This database already has an organisation. To start again, stop `pnpm dev` and delete the folder .data.');
   process.exit(1);
 }
 
@@ -85,8 +85,14 @@ const demo: Demo = {
   asOwner: async (sql, values) => (await owner.query(sql, values)).rows
 };
 // Requirements first: quotations use the invoicing demo data.
-const ordered = modules.toSorted((a, b) => (a.requires?.length ?? 0) - (b.requires?.length ?? 0));
-for (const { key } of ordered) {
+const ordered: string[] = [];
+const add = (key: string) => {
+  if (ordered.includes(key)) return;
+  for (const needed of modules.find((module) => module.key === key)?.requires ?? []) add(needed);
+  ordered.push(key);
+};
+for (const { key } of modules) add(key);
+for (const key of ordered) {
   const file = new URL(`../src/modules/${key}/seed.ts`, import.meta.url);
   if (existsSync(file)) await ((await import(file.href)) as { seed: (demo: Demo) => Promise<void> }).seed(demo);
 }
