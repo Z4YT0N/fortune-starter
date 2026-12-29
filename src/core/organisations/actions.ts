@@ -19,6 +19,7 @@ import { defineAction, definePublicAction } from '../context/define-action';
 import { withContext, type Tx } from '../db/client';
 import { AppError } from '../errors';
 import { permissionKeys, withRequirements } from '../permissions/catalogue';
+import { networkOf } from '../client-ip';
 import { limitRate } from '../rate-limit';
 import { organisationInput } from './input';
 import { hashInvitationToken, newInvitationToken, previewInvitation } from './invitations';
@@ -228,7 +229,7 @@ export const acceptInvitation = definePublicAction(
     input: z.object({ token: z.string().min(20).max(100), name: text(100).optional(), password: password().optional() })
   },
   async (input) => {
-    await limitRate(`accept:${await clientIp()}`, 20, 600);
+    await limitRate(`accept:${networkOf(await clientIp())}`, 20, 600);
     const invitation = await previewInvitation(input.token);
     if (!invitation) throw new AppError('invitation_invalid');
     const accept = (tx: Tx) => tx.execute(sql`select app.accept_invitation(${hashInvitationToken(input.token)})`);

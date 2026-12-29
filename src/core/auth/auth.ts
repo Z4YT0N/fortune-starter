@@ -11,7 +11,7 @@ import { env } from '@/config/env';
 import { defaultLocale, isLocale } from '@/i18n/locale';
 import { normalizeEmail } from '@/lib/text';
 import { audit } from '../audit/audit';
-import { ipFrom } from '../client-ip';
+import { ipFrom, networkOf } from '../client-ip';
 import { rawDb, withContext } from '../db/client';
 import { log } from '../log';
 import { members } from '../organisations/schema';
@@ -114,7 +114,7 @@ function createAuth() {
         const limit = limits[ctx.path];
         if (limit) {
           const key = `${ctx.path}:${address}`;
-          await limitRate(`${key}:${ipFrom(ctx.headers)}`, limit.caller, 900)
+          await limitRate(`${key}:${networkOf(ipFrom(ctx.headers))}`, limit.caller, 900)
             .then(() => limitRate(key, limit.everybody, 900))
             .catch(() => {
               throw new APIError('TOO_MANY_REQUESTS', { code: 'RATE_LIMITED' });
