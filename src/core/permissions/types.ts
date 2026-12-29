@@ -22,6 +22,8 @@ export type ModuleManifest = {
   key: string;
   /** Modules this one cannot work without. `pnpm kit remove` refuses to break them. */
   requires?: readonly string[];
+  /** Folders under `src/app` that belong to this module and leave with it. */
+  routes: readonly string[];
   permissions: readonly PermissionDefinition[];
   nav: readonly NavItem[];
 };

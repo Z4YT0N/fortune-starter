@@ -1,19 +1,29 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { assertRestrictedRole, rawDb, withContext } from '@/core/db/client';
-import { customers } from '@/modules/customers/schema';
+import { files } from '@/core/files/schema';
 import { as, DENIED, expectCode, newMember, newOrg, newRole, ownerQuery } from './helpers';
 
 type Org = Awaited<ReturnType<typeof newOrg>>;
 let a: Org;
 let b: Org;
-const customer = (orgId: string, name = 'عميل') => ({ orgId, type: 'business' as const, name });
+/** Files stand for any table of an organisation: their rules are the same ones every module uses. */
+const file = (orgId: string, name = 'عقد') => ({
+  orgId,
+  name,
+  scope: 'customers',
+  entityId: randomUUID(),
+  mimeType: 'application/pdf',
+  size: 1,
+  storageKey: randomUUID()
+});
 
 beforeAll(async () => {
   a = await newOrg('شركة أ');
   b = await newOrg('شركة ب');
-  await as(a, (tx) => tx.insert(customers).values(customer(a.orgId, 'عميل أ')));
-  await as(b, (tx) => tx.insert(customers).values(customer(b.orgId, 'عميل ب')));
+  await as(a, (tx) => tx.insert(files).values(file(a.orgId, 'عقد أ')));
+  await as(b, (tx) => tx.insert(files).values(file(b.orgId, 'عقد ب')));
 });
 
 describe('every table', () => {
@@ -29,7 +39,7 @@ describe('every table', () => {
     const { rows } = await ownerQuery<{ table_name: string }>(
       `select table_name from information_schema.columns where table_schema = 'public' and column_name = 'org_id'`
     );
-    expect(rows.length).toBeGreaterThan(15);
+    expect(rows.length).toBeGreaterThan(8);
     for (const { table_name } of rows) {
       const count = sql.raw(`select count(*)::int as n from "${table_name}"`);
       const anonymous = await rawDb().execute<{ n: number }>(count);
@@ -78,22 +88,22 @@ describe('database functions', () => {
 
 describe('isolation between organisations', () => {
   it('reads only its own rows', async () => {
-    const seen = await as(a, (tx) => tx.select({ name: customers.name }).from(customers));
-    expect(seen).toEqual([{ name: 'عميل أ' }]);
+    const seen = await as(a, (tx) => tx.select({ name: files.name }).from(files));
+    expect(seen).toEqual([{ name: 'عقد أ' }]);
   });
 
   it('cannot write into, move to, change or delete from another organisation', async () => {
     await expectCode(
-      as(a, (tx) => tx.insert(customers).values(customer(b.orgId))),
+      as(a, (tx) => tx.insert(files).values(file(b.orgId))),
       DENIED
     );
     await expectCode(
-      as(a, (tx) => tx.update(customers).set({ orgId: b.orgId })),
+      as(a, (tx) => tx.update(files).set({ orgId: b.orgId })),
       DENIED
     );
     const changed = await as(a, (tx) =>
       tx
-        .update(customers)
+        .update(files)
         .set({ name: 'x' })
         .where(sql`org_id = ${b.orgId}`)
         .returning()
@@ -103,18 +113,18 @@ describe('isolation between organisations', () => {
 
   it('gives nothing to somebody who names an organisation they are not in', async () => {
     const intruder = { userId: a.userId, orgId: b.orgId };
-    expect(await as(intruder, (tx) => tx.select().from(customers))).toEqual([]);
+    expect(await as(intruder, (tx) => tx.select().from(files))).toEqual([]);
     await expectCode(
-      as(intruder, (tx) => tx.insert(customers).values(customer(b.orgId))),
+      as(intruder, (tx) => tx.insert(files).values(file(b.orgId))),
       DENIED
     );
   });
 
   it('gives nothing to a disabled member', async () => {
     const member = await newMember(a.orgId, ['customers.read', 'customers.write']);
-    expect(await as(member, (tx) => tx.select().from(customers))).toHaveLength(1);
+    expect(await as(member, (tx) => tx.select().from(files))).toHaveLength(1);
     await ownerQuery(`update members set status = 'disabled' where user_id = $1`, [member.userId]);
-    expect(await as(member, (tx) => tx.select().from(customers))).toEqual([]);
+    expect(await as(member, (tx) => tx.select().from(files))).toEqual([]);
   });
 
   it('cannot point a row at a parent in another organisation', async () => {
@@ -128,7 +138,7 @@ describe('request identity', () => {
     const identity = () =>
       rawDb().execute(sql`select coalesce(current_setting('app.user_id', true), '') || coalesce(current_setting('app.system', true), '') as id`);
     for (let round = 0; round < 5; round++) {
-      await withContext({ ...a, system: true }, (tx) => tx.select().from(customers));
+      await withContext({ ...a, system: true }, (tx) => tx.select().from(files));
       await withContext(a, () => Promise.reject(new Error('stop'))).catch(() => {});
       await withContext(a, (tx) => tx.execute(sql`select 1 / 0`)).catch(() => {});
       const all = await Promise.all(Array.from({ length: 10 }, identity));

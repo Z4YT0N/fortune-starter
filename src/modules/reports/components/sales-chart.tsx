@@ -48,7 +48,7 @@ export async function SalesOverview({ ctx }: { ctx: Context }) {
     <Panel
       title={t('overview')}
       actions={
-        <Link href='/reports' className='text-sm text-primary hover:underline'>
+        <Link href='/reports' className='text-sm text-link hover:underline'>
           {t('nav')}
         </Link>
       }

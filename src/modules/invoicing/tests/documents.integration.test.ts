@@ -6,7 +6,7 @@ import type { Tx } from '@/core/db/client';
 import { taxRates } from '@/core/documents/schema';
 import { customers } from '@/modules/customers/schema';
 import { invoiceBalances, invoiceLines, invoiceTaxes, invoices, payments } from '@/modules/invoicing/schema';
-import { as, codeOf, DENIED, expectCode, newMember, newOrg, ownerQuery } from './helpers';
+import { as, codeOf, DENIED, expectCode, newMember, newOrg, ownerQuery } from '@tests/integration/helpers';
 
 /** These tests talk to the tables directly: they prove what the database guarantees by itself. */
 

@@ -50,7 +50,7 @@ export function SignInForm({ next, defaultEmail }: { next: string; defaultEmail?
           </form.SubmitButton>
         </form.AppForm>
       </form>
-      <Link href='/forgot-password' className='mt-5 inline-block text-primary hover:underline'>
+      <Link href='/forgot-password' className='mt-5 inline-block text-link hover:underline'>
         {t('signIn.forgot')}
       </Link>
     </>
@@ -122,7 +122,7 @@ export function ForgotPasswordForm() {
           </form.SubmitButton>
         </form.AppForm>
       </form>
-      <Link href='/sign-in' className='mt-5 inline-block text-primary hover:underline'>
+      <Link href='/sign-in' className='mt-5 inline-block text-link hover:underline'>
         {t('backToSignIn')}
       </Link>
     </>

@@ -1,0 +1,13 @@
+{
+  "name": "منصة الأعمال",
+  "nameEn": "Business Platform",
+  "slug": "business-platform",
+  "color": "#17505c",
+  "logo": null,
+  "locales": ["ar", "en"],
+  "organisations": "single",
+  "currency": "SAR",
+  "timezone": "Asia/Riyadh",
+  "country": "SA",
+  "modules": ["customers", "catalog", "quotations", "invoicing", "reports"]
+}

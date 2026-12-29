@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import type { Browser } from 'puppeteer-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launch, person, type Person } from './browser';
@@ -8,29 +10,13 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-const PAGES = [
-  '/',
-  '/customers',
-  '/customers/new',
-  '/products',
-  '/products/new',
-  '/quotations',
-  '/quotations/new',
-  '/invoices',
-  '/invoices/new',
-  '/payments',
-  '/reports',
-  '/team',
-  '/team/roles',
-  '/settings/organisation',
-  '/settings/documents',
-  '/settings/taxes',
-  '/settings/quotations',
-  '/settings/invoicing',
-  '/account',
-  '/audit',
-  '/jobs'
-];
+// Every page of the app that needs no record, found on disk, so the list follows the installed modules.
+const app = path.resolve('src/app/(app)');
+const PAGES = readdirSync(app, { recursive: true, encoding: 'utf8' })
+  .map((file) => file.replaceAll('\\', '/'))
+  .filter((file) => file.endsWith('page.tsx') && !file.includes('[') && file !== 'organisations/new/page.tsx')
+  .map((file) => `/${file.replace(/\/?page\.tsx$/, '')}`);
+const LISTS = PAGES.filter((address) => existsSync(path.join(app, address, '[id]', 'page.tsx')));
 
 /** Every screen, in both languages and at both sizes: it opens, fits, and the browser reports no error. */
 describe.each([
@@ -63,8 +49,15 @@ describe.each([
 
   it.each(PAGES)('%s', check);
 
-  it('details of the first customer, product, quotation and invoice', async () => {
-    for (const list of ['/customers', '/products', '/quotations', '/invoices']) {
+  it('every section of the settings', async () => {
+    await user.open('/settings');
+    const sections = await user.page.evaluate(() => [...document.querySelectorAll('main nav a')].map((link) => link.getAttribute('href')!));
+    expect(sections.length).toBeGreaterThanOrEqual(3);
+    for (const section of sections) await check(section);
+  });
+
+  it('details of the first record of every list', async () => {
+    for (const list of LISTS) {
       await user.open(list);
       const first = await user.page.$$eval(
         'main a[href]',

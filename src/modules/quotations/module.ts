@@ -4,6 +4,7 @@ import type { ModuleManifest } from '@/core/permissions/types';
 export default {
   key: 'quotations',
   requires: ['customers', 'catalog', 'invoicing'],
+  routes: ['(app)/quotations'],
   permissions: [
     { key: 'quotations.read' },
     { key: 'quotations.write', requires: ['quotations.read', 'customers.read', 'products.read'] },

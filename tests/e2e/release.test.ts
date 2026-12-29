@@ -19,8 +19,8 @@ describe('the release', () => {
 
   it('answers nothing private without a session', async () => {
     const status = async (address: string, init?: RequestInit) => (await fetch(APP_URL + address, { redirect: 'manual', ...init })).status;
-    for (const address of ['/', '/invoices', '/settings/organisation', '/team', '/audit']) expect(await status(address), address).toBe(307);
-    for (const address of ['/api/search?q=a', '/api/export/customers', '/api/reports/vat', '/api/notifications', '/api/pickers/customers?q=a']) {
+    for (const address of ['/', '/settings/organisation', '/team', '/audit', '/account']) expect(await status(address), address).toBe(307);
+    for (const address of ['/api/search?q=a', '/api/export/audit', '/api/notifications', '/api/files/00000000-0000-4000-8000-000000000000']) {
       expect(await status(address), address).toBe(401);
     }
     expect(await status('/api/cron/jobs')).toBe(403);

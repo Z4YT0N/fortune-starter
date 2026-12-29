@@ -20,11 +20,11 @@ describe('accounts', () => {
 
   it('brings a person back to the page they asked for', async () => {
     const visitor = await person(browser);
-    await visitor.open('/reports');
-    await visitor.fill('البريد الإلكتروني', 'accountant@ofoq.example');
+    await visitor.open('/team/roles');
+    await visitor.fill('البريد الإلكتروني', 'manager@ofoq.example');
     await visitor.fill('كلمة المرور', PASSWORD);
     await visitor.press('تسجيل الدخول');
-    await visitor.at('/reports');
+    await visitor.at('/team/roles');
     await visitor.close();
   });
 
@@ -47,12 +47,12 @@ describe('accounts', () => {
     await guest.press('إنشاء الحساب');
     await guest.at('/');
     const menu = await guest.text();
-    expect(menu).toContain('عروض الأسعار');
+    expect(menu).toContain('الرئيسية');
     expect(menu).not.toContain('الإعدادات');
-    expect(menu).not.toContain('التقارير');
+    expect(menu).not.toContain('سجل النشاط');
     await guest.open('/settings/organisation');
     await guest.see('لا تملك صلاحية فتح هذه الصفحة');
-    expect(await guest.page.evaluate(() => fetch('/api/reports/vat').then((response) => response.status))).toBe(403);
+    expect(await guest.page.evaluate(() => fetch('/api/export/audit').then((response) => response.status))).toBe(403);
 
     // The link worked once.
     const other = await person(browser);
@@ -65,7 +65,7 @@ describe('accounts', () => {
     await owner.press('إيقاف الحساب', 'menuitem');
     await owner.page.locator('[role=alertdialog] ::-p-text(إيقاف الحساب)').click();
     await owner.see('تم تحديث الحساب');
-    await guest.open('/customers');
+    await guest.open('/account');
     expect(guest.page.url()).toContain('/sign-in');
     await Promise.all([owner.close(), guest.close(), other.close()]);
   });
@@ -85,7 +85,7 @@ describe('accounts', () => {
     await visitor.fill('تأكيد كلمة المرور', 'another-password-2');
     await visitor.press('حفظ كلمة المرور');
     await visitor.see('تم تغيير كلمة المرور');
-    await before.open('/customers');
+    await before.open('/account');
     expect(before.page.url()).toContain('/sign-in');
     await visitor.signIn('viewer@ofoq.example', 'another-password-2');
     await visitor.at('/');
@@ -139,16 +139,16 @@ describe('accounts', () => {
     await owner.signIn('owner@ofoq.example');
     await owner.at('/');
     await owner.open('/settings/documents');
-    const form = owner.page.locator('form[aria-label="الإشعارات الدائنة"]');
+    const form = owner.page.locator('form[aria-label="سندات القبض والصرف"]');
     await form.wait();
-    await owner.page.locator('form[aria-label="الإشعارات الدائنة"] input[name=prefix]').fill('INV-');
-    await owner.page.locator('form[aria-label="الإشعارات الدائنة"] button[type=submit]').click();
+    await owner.page.locator('form[aria-label="سندات القبض والصرف"] input[name=prefix]').fill('QUO-');
+    await owner.page.locator('form[aria-label="سندات القبض والصرف"] button[type=submit]').click();
     await owner.see('هذه القيمة مستخدمة من قبل');
-    await owner.page.locator('form[aria-label="الإشعارات الدائنة"] input[name=prefix]').fill('CR-');
-    await owner.page.locator('form[aria-label="الإشعارات الدائنة"] button[type=submit]').click();
+    await owner.page.locator('form[aria-label="سندات القبض والصرف"] input[name=prefix]').fill('RC-');
+    await owner.page.locator('form[aria-label="سندات القبض والصرف"] button[type=submit]').click();
     await owner.see('تم الحفظ');
     await owner.open('/settings/documents');
-    await owner.see('CR-');
+    await owner.see('RC-');
     await owner.close();
   });
 });

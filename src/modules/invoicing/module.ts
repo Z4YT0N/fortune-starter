@@ -4,6 +4,7 @@ import type { ModuleManifest } from '@/core/permissions/types';
 export default {
   key: 'invoicing',
   requires: ['customers', 'catalog'],
+  routes: ['(app)/invoices', '(app)/payments', 'api/webhooks/payments', 'pay', 'dev/pay'],
   permissions: [
     { key: 'invoices.read' },
     { key: 'invoices.write', requires: ['invoices.read', 'customers.read', 'products.read'] },

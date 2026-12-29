@@ -76,7 +76,7 @@ export async function LatestInvoices({ ctx }: { ctx: Context }) {
       flush
       title={t('recent')}
       actions={
-        <Link href='/invoices' className='text-sm text-primary hover:underline'>
+        <Link href='/invoices' className='text-sm text-link hover:underline'>
           {common('viewAll')}
         </Link>
       }
@@ -129,7 +129,7 @@ export async function CustomerAccount({ ctx, customerId }: { ctx: Context; custo
       title={t('statement')}
       actions={
         ctx.can('invoices.write') && (
-          <Link href={`/invoices/new?customer=${customerId}`} className='text-sm text-primary hover:underline'>
+          <Link href={`/invoices/new?customer=${customerId}`} className='text-sm text-link hover:underline'>
             {t('newFor')}
           </Link>
         )

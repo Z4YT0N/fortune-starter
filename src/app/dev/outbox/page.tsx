@@ -27,7 +27,7 @@ export default definePublicPage({ because: 'it answers in development only' }, a
               <pre dir='auto' className='font-sans whitespace-pre-wrap'>
                 {message.text.split(/(https?:\/\/\S+)/).map((part, index) =>
                   part.startsWith('http') ? (
-                    <a key={index} href={part} className='break-all text-primary underline'>
+                    <a key={index} href={part} className='break-all text-link underline'>
                       {part}
                     </a>
                   ) : (
