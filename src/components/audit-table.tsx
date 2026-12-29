@@ -39,7 +39,13 @@ export function AuditTable({ data, views, people }: { data: ListData<AuditRow>; 
       views={views}
       columns={[
         { key: 'createdAt', label: t('time'), sortable: true, fixed: true, phone: 'meta', cell: (row) => <Ltr className='whitespace-nowrap'>{row.time}</Ltr> },
-        { key: 'who', label: t('who'), fixed: true, phone: 'title', cell: (row) => (row.actorId ? <Name>{row.actorName}</Name> : t('system')) },
+        {
+          key: 'who',
+          label: t('who'),
+          fixed: true,
+          phone: 'title',
+          cell: (row) => (row.actorId ? <Actor name={row.actorName} email={row.actorEmail} /> : t('system'))
+        },
         { key: 'what', label: t('what'), phone: 'meta', cell: (row) => action(row.action) },
         { key: 'record', label: t('record'), phone: 'meta', cell: (row) => row.entityLabel && <Name>{row.entityLabel}</Name> },
         { key: 'changes', label: t('changes'), cell: (row) => row.changes && <Changes changes={row.changes} /> },
@@ -55,6 +61,13 @@ export function AuditTable({ data, views, people }: { data: ListData<AuditRow>; 
     />
   );
 }
+
+const Actor = ({ name, email }: { name: string; email: string | null }) => (
+  <>
+    <Name>{name}</Name>
+    {email && <Ltr className='block text-xs text-muted-foreground rtl:text-right'>{email}</Ltr>}
+  </>
+);
 
 const show = (value: unknown): string =>
   value === null || value === undefined || value === ''

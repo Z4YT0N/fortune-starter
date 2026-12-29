@@ -22,6 +22,10 @@ export const localPayments = (): PaymentGateway => ({
     const page = await readLocalPage(ref);
     if (!page) return { state: 'closed', payments: [] };
     return { state: page.state, payments: page.state === 'paid' ? [{ id: ref, amount: page.amount, currency: page.currency }] : [] };
+  },
+  async cancelPage(ref) {
+    const page = await readLocalPage(ref);
+    if (page?.state === 'open') await writeFile(file(ref), JSON.stringify({ ...page, state: 'closed' }));
   }
 });
 

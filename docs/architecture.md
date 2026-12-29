@@ -25,7 +25,9 @@ A module joins the app through one line in each of `src/modules/index.ts` (menu,
 2. The page, route or action is made with `definePage`, `defineRoute` or `defineAction`. Each resolves the
    context (person, organisation, permissions) from the session and refuses when the permission is missing.
    `tests/unit/entry-points.test.ts` fails when an entry point is not made this way.
-3. Database work runs inside `withOrg(ctx, (tx) => ...)`: one transaction that carries the person's identity.
+3. Database work runs inside `withOrg(ctx, (tx) => ...)`: one transaction that carries the person's identity. A second
+   one inside it is an error. An action that waits for another company's server uses `defineLongAction`, which holds no
+   transaction open while it waits.
 4. Postgres checks again, with row-level security and triggers.
 
 Pages read on the server. List state (search, filters, sorting, page) lives in the address, so a screen can be
@@ -60,6 +62,11 @@ no exceptions per person: make another role.
   1. line = round(quantity × price) − round(that × line discount %)
   2. the discount on the document is divided over the VAT groups by largest remainder, so the parts add up
   3. VAT = round(taxable amount × rate), once for each VAT group, as EN 16931 and ZATCA ask
+- **The credit note that closes an invoice takes what is left**, it is not calculated: several notes that are each
+  rounded correctly can miss the invoice by a halala. `src/modules/invoicing/credit.ts` and `app.closes_invoice` in the
+  database hold the same rule.
+- In the currency of the books, the amount before VAT is converted once and shared over the VAT groups by largest
+  remainder; VAT is converted for each group.
 - When an invoice is issued, a trigger adds everything up again and refuses figures that do not agree.
 - Prices are entered without VAT. Prices that include VAT are not supported.
 
@@ -70,6 +77,8 @@ no exceptions per person: make another role.
 - Numbers come from one counter row per kind. The row stays locked until the transaction ends: no duplicates, and a
   failure gives the number back, so there are no gaps. Counters never go back. The year in a number is decoration.
 - `issue_seq` counts all tax documents of an organisation together. Nothing uses it yet; phase two of ZATCA needs it.
+- The seller, the customer and the bank account are copied onto the invoice when it is issued, so an old invoice always
+  prints as it was sent. The person issues the version they looked at; a draft that changed meanwhile is refused.
 - Corrections are credit notes. They use the VAT rate of their invoice and cannot exceed it in total.
 - Payments are added or voided, never edited. What is paid and what is due is always calculated, in the view
   `invoice_balances`.

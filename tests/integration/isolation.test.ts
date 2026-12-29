@@ -51,6 +51,12 @@ describe('every table', () => {
     }
   });
 
+  it('is reached through one connection at a time: a transaction inside a transaction is an error at once', async () => {
+    await expect(as(a, async () => as(a, async () => 'unreachable'))).rejects.toThrow('second database connection');
+    // Two at the same time, not one inside the other, are fine.
+    expect(await Promise.all([as(a, async () => 1), as(b, async () => 2)])).toEqual([1, 2]);
+  });
+
   it('has a view only when the view obeys the reader', async () => {
     const { rows } = await ownerQuery(`
       select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace

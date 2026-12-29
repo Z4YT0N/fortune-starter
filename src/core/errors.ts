@@ -18,6 +18,7 @@ export class AppError extends Error {
  * shown as an unexpected error.
  */
 export const PROGRAMMING_ERRORS = new Set([
+  'base_currency_locked',
   'counter_locked',
   'invoice_locked_field',
   'invoice_must_start_as_draft',

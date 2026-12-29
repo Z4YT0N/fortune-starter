@@ -17,9 +17,9 @@ function titleOf(invoice: Invoice, registered: boolean): Label {
 
 export const invoiceDocument: DocumentSource = {
   permission: 'invoices.read',
-  async render(tx: Tx, id, { org, settings, logo, inlineFonts }) {
+  async render(tx: Tx, id, { org, settings, logo, inlineFonts, shared }) {
     const invoice = await invoiceById(tx, id);
-    if (!invoice) return null;
+    if (!invoice || (shared && invoice.status === 'draft')) return null;
     const [lines, taxes, balance, original] = [
       await linesOf(tx, id),
       await tx.select().from(invoiceTaxes).where(eq(invoiceTaxes.invoiceId, id)).orderBy(asc(invoiceTaxes.category)),
@@ -55,6 +55,7 @@ export const invoiceDocument: DocumentSource = {
       taxInBase: invoice.currency !== invoice.baseCurrency ? { amount: invoice.taxTotalBase, currency: invoice.baseCurrency } : undefined,
       paid: balance && balance.paid > 0 ? { amount: balance.paid, balance: Math.max(0, balance.balance) } : undefined,
       qr: invoice.qr,
+      bank: invoice.bank,
       notes: invoice.notes,
       terms: invoice.terms,
       logo

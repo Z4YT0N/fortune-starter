@@ -74,7 +74,13 @@ export const getContext = cache(async (): Promise<Context | null> => {
 /** Runs database work as the signed-in person in their organisation. */
 export const withOrg = <T>(ctx: Context, work: (tx: Tx) => Promise<T>) => withContext({ userId: ctx.user.id, orgId: ctx.org.id }, work);
 
-export const actorOf = (ctx: Context) => ({ orgId: ctx.org.id, userId: ctx.user.id, userName: ctx.user.name, ipAddress: ctx.ipAddress });
+export const actorOf = (ctx: Context) => ({
+  orgId: ctx.org.id,
+  userId: ctx.user.id,
+  userName: ctx.user.name,
+  userEmail: ctx.user.email,
+  ipAddress: ctx.ipAddress
+});
 
 /** The address our own proxy reported. With several hops, the last one is the one it saw itself. */
 export async function clientIp() {

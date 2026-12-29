@@ -5,12 +5,16 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { taxRates } from '@/core/documents/schema';
 import { moyasarPayments } from '@/core/integrations/payments/moyasar';
 import { notifications } from '@/core/notifications/schema';
+import { documentSettings } from '@/core/documents/settings';
+import { organisations } from '@/core/organisations/schema';
+import { writeSettings } from '@/core/settings/settings';
 import { todayIn } from '@/lib/dates';
 import { as, DENIED, expectCode, newOrg } from '@tests/integration/helpers';
 import { products } from '../../catalog/schema';
-import { openPaymentPage, syncPaymentPage } from '../payments';
-import { invoiceBalances, invoiceLines, invoices, invoiceTaxes, paymentLinks, payments } from '../schema';
-import { draftCreditNote, issueInvoice } from '../service';
+import { closeStalePages, openPaymentPage, syncPaymentPage } from '../payments';
+import { gatewayReceipts, invoiceBalances, invoiceLines, invoices, invoiceTaxes, paymentLinks, payments } from '../schema';
+import { invoiceInput } from '../input';
+import { draftCreditNote, invoiceById, issueInvoice, saveDraft } from '../service';
 import { balance, company, invoice, type Company } from './company';
 
 /** The services the screens call, against the real database. */
@@ -25,7 +29,7 @@ describe('another organisation', () => {
     const { id } = await invoice(co);
     await as(co, (tx) => tx.insert(payments).values({ orgId: co.orgId, invoiceId: id, amount: 100, currency: 'SAR', method: 'cash', paidOn: today }));
     const stranger = await company();
-    for (const table of [invoices, invoiceLines, invoiceTaxes, payments, paymentLinks, invoiceBalances]) {
+    for (const table of [invoices, invoiceLines, invoiceTaxes, payments, paymentLinks, gatewayReceipts, invoiceBalances]) {
       expect(await as(stranger, (tx) => tx.select().from(table))).toEqual([]);
     }
     await expectCode(
@@ -61,6 +65,83 @@ describe('a credit note', () => {
   });
 });
 
+describe('returning an invoice in parts', () => {
+  /** Issues a credit note with the given content, or for everything that is left. */
+  const credit = (shop: Company, originalId: string, line?: { quantity: string; unitPrice?: string }) =>
+    as(shop, async (tx) => {
+      const id = await draftCreditNote(tx, shop.ctx, originalId);
+      const reason = { creditReasonCode: 'returned', creditReason: 'إرجاع' } as const;
+      if (line) {
+        const original = (await invoiceById(tx, originalId))!;
+        const [first] = await tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, originalId));
+        const lines = [{ ...shop.document().lines[0], unitPrice: first.unitPrice, ...line }];
+        const values = invoiceInput.parse({ ...shop.document({ currency: original.currency, lines }), exchangeRate: original.exchangeRate, ...reason });
+        await saveDraft(tx, shop.ctx, values, { id });
+      } else await tx.update(invoices).set(reason).where(eq(invoices.id, id));
+      return issueInvoice(tx, shop.ctx, id);
+    });
+  const line = (quantity: string, unitPrice: string) => [{ ...co.document().lines[0], quantity, unitPrice }];
+
+  it('ends at exactly zero, although every part was rounded', async () => {
+    // Half of 0.08 is 0.04, plus 0.006 VAT, rounded to 0.01: twice that is a halala more than the invoice.
+    const small = await invoice(co, { lines: line('2', '0.04') });
+    expect(small.total).toBe(9);
+    expect((await credit(co, small.id, { quantity: '1' })).total).toBe(5);
+    expect((await credit(co, small.id)).total).toBe(4);
+    expect(await balance(co, small.id)).toMatchObject({ balance: 0, paymentStatus: 'credited' });
+
+    const thirds = await invoice(co, { lines: line('3', '33.33') });
+    const notes = [await credit(co, thirds.id, { quantity: '1' }), await credit(co, thirds.id, { quantity: '1' }), await credit(co, thirds.id)];
+    expect(notes.reduce((sum, note) => sum + note.taxTotal, 0)).toBe(thirds.taxTotal);
+    expect(await balance(co, thirds.id)).toMatchObject({ balance: 0, paymentStatus: 'credited' });
+    await expectCode(credit(co, thirds.id), 'credit_nothing_left');
+  });
+
+  it('ends at zero in the currency of the books as well', async () => {
+    const dollars = await invoice(co, { currency: 'USD', exchangeRate: '3.7512', lines: line('3', '9.99') });
+    const notes = [await credit(co, dollars.id, { quantity: '1' }), await credit(co, dollars.id, { quantity: '1' }), await credit(co, dollars.id)];
+    for (const key of ['total', 'taxTotal', 'totalBase', 'taxTotalBase'] as const)
+      expect([key, notes.reduce((sum, note) => sum + note[key], 0)]).toEqual([key, dollars[key]]);
+  });
+
+  it('works when part of the price was returned instead of part of the quantity', async () => {
+    const { id } = await invoice(co, { lines: line('2', '100'), discountValue: '10' });
+    await credit(co, id, { quantity: '1', unitPrice: '17.77' });
+    await credit(co, id);
+    expect(await balance(co, id)).toMatchObject({ balance: 0, paymentStatus: 'credited' });
+  });
+});
+
+describe('issuing', () => {
+  it('refuses a draft that changed after the person looked at it', async () => {
+    const issueAt = (id: string, version: string) => as(co, (tx) => issueInvoice(tx, co.ctx, id, version));
+    const values = invoiceInput.parse({ exchangeRate: '1', ...co.document() });
+    const id = await as(co, (tx) => saveDraft(tx, co.ctx, values));
+    const seen = (await as(co, (tx) => invoiceById(tx, id)))!.updatedAt.toISOString();
+    await as(co, (tx) => saveDraft(tx, co.ctx, { ...values, notes: 'سعر آخر' }, { id }));
+    await expect(issueAt(id, seen)).rejects.toMatchObject({ code: 'changed_meanwhile' });
+    const now = (await as(co, (tx) => invoiceById(tx, id)))!.updatedAt.toISOString();
+    expect((await issueAt(id, now)).status).toBe('issued');
+  });
+
+  it('needs an exchange rate for another currency, and keeps the currency of the books from then on', async () => {
+    await expect(invoice(co, { currency: 'USD' })).rejects.toMatchObject({ code: 'exchange_rate_missing' });
+    await expectCode(
+      as(co, (tx) => tx.update(organisations).set({ baseCurrency: 'USD' }).where(eq(organisations.id, co.orgId))),
+      'base_currency_locked'
+    );
+  });
+
+  it('keeps the bank account that was on the paper, when the settings change later', async () => {
+    const shop = await company();
+    const bank = { language: 'ar' as const, footer: '', bankName: 'مصرف أ', iban: 'SA0380000000608010167519', accountName: 'شركة الاختبار' };
+    await as(shop, (tx) => writeSettings(tx, shop.orgId, documentSettings, bank));
+    const { id } = await invoice(shop);
+    await as(shop, (tx) => writeSettings(tx, shop.orgId, documentSettings, { ...bank, bankName: 'مصرف ب' }));
+    expect((await as(shop, (tx) => invoiceById(tx, id)))!.bank).toMatchObject({ bankName: 'مصرف أ' });
+  });
+});
+
 describe('online payment', () => {
   // Stands in for Moyasar: the same addresses and answers as its documentation, on this machine.
   let server: Server;
@@ -79,6 +160,12 @@ describe('online payment', () => {
         const { amount, currency } = JSON.parse(text);
         pages.set(id, { status: 'initiated', amount, currency, payments: [] });
         response.end(JSON.stringify({ id, status: 'initiated', url: `https://pay.example/${id}` }));
+      } else if (request.method === 'PUT') {
+        const id = request.url!.match(/invoices\/(.+)\/cancel$/)![1];
+        const page = pages.get(id)!;
+        if (page.status !== 'initiated') response.statusCode = 400;
+        else page.status = 'canceled';
+        response.end(JSON.stringify({ id, url: '', ...page }));
       } else {
         const id = request.url!.split('/').at(-1)!;
         response.end(JSON.stringify({ id, url: '', ...pages.get(id) }));
@@ -99,7 +186,7 @@ describe('online payment', () => {
   });
 
   const open = async (id: string) => {
-    await as(co, (tx) => openPaymentPage(tx, co.ctx, id));
+    await openPaymentPage(co.ctx, id);
     const [link] = await as(co, (tx) => tx.select().from(paymentLinks).where(eq(paymentLinks.invoiceId, id)));
     return link;
   };
@@ -118,7 +205,7 @@ describe('online payment', () => {
       body: { amount: total, currency: 'SAR', callback_url: `http://localhost:3000/api/webhooks/payments/${co.orgId}/${link.id}` }
     });
     const before = requests.length;
-    expect(await as(co, (tx) => openPaymentPage(tx, co.ctx, id))).toBe(link.url);
+    expect(await openPaymentPage(co.ctx, id)).toBe(link.url);
     expect(requests.length).toBe(before);
   });
 
@@ -134,16 +221,55 @@ describe('online payment', () => {
     expect(await balance(co, id)).toMatchObject({ balance: 0, paymentStatus: 'paid' });
   });
 
-  it('tells a person when the money does not fit the invoice any more', async () => {
+  it('keeps money that does not fit the invoice any more until a person has dealt with it', async () => {
     const { id, total } = await invoice(co);
     const link = await open(id);
     await as(co, (tx) => tx.insert(payments).values({ orgId: co.orgId, invoiceId: id, amount: total, currency: 'SAR', method: 'cash', paidOn: today }));
     pay(link.gatewayRef, total);
-    await syncPaymentPage(co.orgId, link.id);
+    await Promise.all([syncPaymentPage(co.orgId, link.id), syncPaymentPage(co.orgId, link.id)]);
     expect(await as(co, (tx) => tx.select().from(payments).where(eq(payments.invoiceId, id)))).toHaveLength(1);
+    const waiting = await as(co, (tx) => tx.select().from(gatewayReceipts).where(eq(gatewayReceipts.invoiceId, id)));
+    expect(waiting).toMatchObject([{ amount: total, currency: 'SAR', paymentId: null, handledAt: null }]);
+    // Nobody can make it look smaller, or make it disappear.
+    await expectCode(
+      as(co, (tx) => tx.update(gatewayReceipts).set({ amount: 1 })),
+      DENIED
+    );
+    await expectCode(
+      as(co, (tx) => tx.delete(gatewayReceipts)),
+      DENIED
+    );
     const told = await as(co, (tx) => tx.select().from(notifications).where(eq(notifications.type, 'payment_unmatched')));
     expect(told).toHaveLength(1);
     expect(told[0].href).toBe(`/invoices/${id}`);
+  });
+
+  it('closes a page that asks for more than what is due now', async () => {
+    const { id, total } = await invoice(co);
+    const link = await open(id);
+    const transfer = { orgId: co.orgId, invoiceId: id, amount: 5000, currency: 'SAR', method: 'bank_transfer', paidOn: today } as const;
+    await as(co, (tx) => tx.insert(payments).values(transfer));
+    await closeStalePages(co.orgId, id);
+    expect(pages.get(link.gatewayRef)!.status).toBe('canceled');
+    await openPaymentPage(co.ctx, id);
+    const links = await as(co, (tx) => tx.select().from(paymentLinks).where(eq(paymentLinks.invoiceId, id)));
+    expect(links.map((row) => [row.amount, row.status]).toSorted()).toEqual(
+      [
+        [total - 5000, 'open'],
+        [total, 'closed']
+      ].toSorted()
+    );
+  });
+
+  it('records a page that was paid before it could be closed', async () => {
+    const { id, total } = await invoice(co);
+    const link = await open(id);
+    pay(link.gatewayRef, total);
+    await as(co, (tx) => tx.insert(payments).values({ orgId: co.orgId, invoiceId: id, amount: 100, currency: 'SAR', method: 'cash', paidOn: today }));
+    await closeStalePages(co.orgId, id);
+    expect(await as(co, (tx) => tx.select().from(gatewayReceipts).where(eq(gatewayReceipts.invoiceId, id)))).toHaveLength(1);
+    const [after] = await as(co, (tx) => tx.select().from(paymentLinks).where(eq(paymentLinks.id, link.id)));
+    expect(after.status).toBe('paid');
   });
 
   it('cannot be started or confirmed through another organisation', async () => {

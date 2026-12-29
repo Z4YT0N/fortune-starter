@@ -2,7 +2,7 @@ import 'server-only';
 import type { Tx } from '../db/client';
 import { auditLog, type AuditChanges } from './schema';
 
-export type Actor = { orgId: string; userId?: string | null; userName: string; ipAddress?: string | null };
+export type Actor = { orgId: string; userId?: string | null; userName: string; userEmail?: string | null; ipAddress?: string | null };
 
 export type AuditEntry = {
   /** `<entity>.<verb>` in the past tense: `invoice.issued`. Its text is `audit.actions.<action>`. */
@@ -17,6 +17,7 @@ export async function audit(tx: Tx, actor: Actor, entry: AuditEntry) {
     orgId: actor.orgId,
     actorId: actor.userId ?? null,
     actorName: actor.userName,
+    actorEmail: actor.userEmail,
     action: entry.action,
     entityType: entry.entity.type,
     entityId: entry.entity.id,

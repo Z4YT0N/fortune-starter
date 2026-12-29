@@ -2,6 +2,7 @@ import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { withOrg } from '@/core/context/context';
 import { defineRoute } from '@/core/context/define-route';
 import { AppError } from '@/core/errors';
+import { readFile } from '@/core/files/files';
 import { FILE_KINDS } from '@/core/files/kinds';
 import { files } from '@/core/files/schema';
 import { fileStorage } from '@/core/integrations/storage';
@@ -22,7 +23,7 @@ export const GET = defineRoute({ permission: null }, async ({ ctx, params }) => 
       .from(files)
       .where(and(eq(files.id, id), isNotNull(files.readyAt)))
   );
-  const stored = file && (await fileStorage().read(file.storageKey));
+  const stored = file && (await readFile(file));
   if (!stored) throw new AppError('not_found');
   const place = FILE_KINDS[file.mimeType]?.inline ? 'inline' : 'attachment';
   return new Response(stored.body, {

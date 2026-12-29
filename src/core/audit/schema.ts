@@ -15,6 +15,8 @@ export const auditLog = pgTable(
     actorId: uuid('actor_id'),
     /** Kept as text so the log still reads correctly after a person is renamed. */
     actorName: text('actor_name').notNull(),
+    /** People choose their own name, not their address: this says who it really was. */
+    actorEmail: text('actor_email'),
     /** `<entity>.<verb>`, for example `invoice.issued`. */
     action: text('action').notNull(),
     entityType: text('entity_type').notNull(),

@@ -61,6 +61,29 @@ describe('invitations', () => {
     await expectCode(accept(orphan.userId, left.tokenHash), 'invitation_invalid');
   });
 
+  it('never bring back somebody who was disabled, and there is one open invitation for each address', async () => {
+    const roleId = await newRole(org.orgId, ['customers.read']);
+    const member = await newMember(org.orgId, ['customers.read']);
+    const { tokenHash } = await invite(member.email, roleId);
+    await ownerQuery(`update members set status = 'disabled' where user_id = $1`, [member.userId]);
+    await expectCode(accept(member.userId, tokenHash), 'account_disabled');
+    expect(await memberOf(member.userId)).toMatchObject({ status: 'disabled' });
+    await expectCode(invite(member.email, roleId), '23505');
+  });
+
+  it('cannot be marked as accepted, moved to another address or opened again from the app', async () => {
+    const roleId = await newRole(org.orgId, ['customers.read']);
+    const { tokenHash } = await invite('one@example.test', roleId);
+    const change = (statement: ReturnType<typeof sql>) => as(org, (tx) => tx.execute(sql`${statement} where token_hash = ${tokenHash}`));
+    await expectCode(change(sql`update invitations set accepted_at = now()`), DENIED);
+    await expectCode(change(sql`update invitations set email = 'two@example.test'`), DENIED);
+    await expectCode(change(sql`update invitations set role_id = ${await ownerRole(org.orgId)}`), DENIED);
+    const other = await newMember(org.orgId, ['members.manage']);
+    await expectCode(change(sql`update invitations set invited_by = ${other.userId}`), 'invitation_invalid');
+    await expectCode(change(sql`update invitations set revoked_at = now()`), 'no error');
+    await expectCode(change(sql`update invitations set revoked_at = null`), 'invitation_invalid');
+  });
+
   it('cannot offer a role above the inviter', async () => {
     const manager = await newMember(org.orgId, ['members.read', 'members.manage', 'customers.read']);
     await expectCode(invite('x@example.test', await ownerRole(org.orgId), manager), DENIED);
@@ -87,6 +110,14 @@ describe('roles', () => {
     // Taking permissions away from somebody above is refused as well: the rows are out of reach.
     expect(await as(editor, (tx) => tx.delete(rolePermissions).where(eq(rolePermissions.roleId, high)).returning())).toEqual([]);
     expect(await as(editor, (tx) => tx.update(roles).set({ name: 'x' }).where(eq(roles.id, high)).returning())).toEqual([]);
+  });
+
+  it('keep a membership with its person', async () => {
+    const [member, other] = [await newMember(org.orgId, []), await newUser()];
+    await expectCode(
+      as(org, (tx) => tx.update(members).set({ userId: other.userId }).where(eq(members.userId, member.userId))),
+      DENIED
+    );
   });
 
   it('cannot turn an ordinary role into the owner role', async () => {
@@ -147,5 +178,13 @@ describe('rate limits', () => {
     const results = await Promise.all(Array.from({ length: 8 }, () => codeOf(limitRate(key, 5, 60))));
     expect(results.filter((code) => code === 'no error')).toHaveLength(5);
     await expectCode(limitRate(`${key}:other`, 5, 60), 'no error');
+  });
+
+  it('start again after the window', async () => {
+    const key = `window:${org.orgId}`;
+    await limitRate(key, 1, 60);
+    await expectCode(limitRate(key, 1, 60), 'rate_limited');
+    await ownerQuery(`update rate_counters set started_at = now() - interval '61 seconds' where key = $1`, [key]);
+    await expectCode(limitRate(key, 1, 60), 'no error');
   });
 });

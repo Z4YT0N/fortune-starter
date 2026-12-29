@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { bigint, char, check, date, foreignKey, index, jsonb, numeric, pgTable, pgView, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, id, money, orgId, updatedAt } from '../../core/db/columns';
-import { can, tenantPolicies } from '../../core/db/rls';
-import { documentColumns, lineColumns, type Party } from '../../core/documents/columns';
+import { can, isSystem, tenantPolicies } from '../../core/db/rls';
+import { documentColumns, lineColumns, type BankDetails, type Party } from '../../core/documents/columns';
 import { taxRates } from '../../core/documents/schema';
 import { organisations } from '../../core/organisations/schema';
 import { products } from '../catalog/schema';
@@ -37,6 +37,8 @@ export const invoices = pgTable(
     issueDate: date('issue_date'),
     issuedBy: uuid('issued_by'),
     seller: jsonb('seller').$type<Party>(),
+    /** Where to pay, as it was when the document was issued. */
+    bank: jsonb('bank').$type<BankDetails>(),
     qr: text('qr'),
 
     supplyDate: date('supply_date'),
@@ -73,10 +75,11 @@ export const invoices = pgTable(
     index('invoices_customer_idx').on(t.orgId, t.customerId),
     index('invoices_original_idx').on(t.orgId, t.originalInvoiceId),
     index('invoices_search_idx').using('gin', sql`search_text gin_trgm_ops`),
-    check('invoices_kind_check', sql`kind in ('invoice', 'credit_note') and tax_type in ('standard', 'simplified')`),
+    check('invoices_kind_check', sql`kind in ('invoice', 'credit_note') and tax_type in ('standard', 'simplified') and status in ('draft', 'issued')`),
     check('invoices_credit_check', sql`(kind = 'credit_note') = (original_invoice_id is not null)`),
     check('invoices_amounts_check', sql`subtotal >= 0 and discount_total >= 0 and discount_total <= subtotal and tax_total >= 0 and total < 9007199254740991`),
-    check('invoices_rate_check', sql`exchange_rate > 0 and (currency <> base_currency or exchange_rate = 1)`),
+    // A rate of exactly 1 between two currencies is a rate nobody entered.
+    check('invoices_rate_check', sql`exchange_rate > 0 and (currency = base_currency) = (exchange_rate = 1)`),
     ...tenantPolicies('invoices', {
       read: can('invoices.read'),
       insert: can('invoices.write'),
@@ -215,6 +218,34 @@ export const paymentLinks = pgTable(
       insert: can('payments.record'),
       update: can('payments.record')
     })
+  ]
+);
+
+/**
+ * Every payment a gateway reported, whether it could be recorded or not. Without `paymentId` the money arrived but did
+ * not fit the invoice: a person returns it or records it, and marks it here as handled.
+ */
+export const gatewayReceipts = pgTable(
+  'gateway_receipts',
+  {
+    id: id(),
+    orgId: orgId().references(() => organisations.id),
+    invoiceId: uuid('invoice_id').notNull(),
+    linkId: uuid('link_id').notNull(),
+    gateway: text('gateway').notNull(),
+    gatewayRef: text('gateway_ref').notNull(),
+    amount: money('amount').notNull(),
+    currency: char('currency', { length: 3 }).notNull(),
+    paymentId: uuid('payment_id'),
+    handledAt: timestamp('handled_at', { withTimezone: true }),
+    handledBy: uuid('handled_by'),
+    createdAt: createdAt()
+  },
+  (t) => [
+    unique('gateway_receipts_ref_key').on(t.orgId, t.gateway, t.gatewayRef),
+    foreignKey({ columns: [t.orgId, t.invoiceId], foreignColumns: [invoices.orgId, invoices.id] }),
+    index('gateway_receipts_invoice_idx').on(t.orgId, t.invoiceId),
+    ...tenantPolicies('gateway_receipts', { read: can('invoices.read'), insert: isSystem, update: can('payments.record') })
   ]
 );
 

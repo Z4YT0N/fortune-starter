@@ -14,7 +14,8 @@ export interface FileStorage {
    */
   uploadUrl(key: string, options: { contentType: string; size: number }): Promise<string | null>;
   write(key: string, content: Uint8Array, contentType: string): Promise<void>;
-  read(key: string): Promise<{ body: ReadableStream<Uint8Array>; size: number } | null>;
+  /** `version` changes with the content. Null when nobody but the app can write to the store. */
+  read(key: string): Promise<{ body: ReadableStream<Uint8Array>; size: number; version: string | null } | null>;
   delete(key: string): Promise<void>;
 }
 

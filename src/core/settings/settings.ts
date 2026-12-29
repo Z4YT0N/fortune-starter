@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Tx } from '../db/client';
+import { changesBetween, type AuditEntry } from '../audit/audit';
 import { log } from '../log';
 import { settings } from './schema';
 
@@ -21,6 +22,19 @@ export async function readSettings<T extends z.ZodType>(tx: Tx, orgId: string, a
   if (parsed.success) return parsed.data;
   log.warn({ orgId, area: area.key, issues: parsed.error.issues }, 'stored settings are not valid, using defaults');
   return area.schema.parse({});
+}
+
+/** Writes the settings and logs what changed. For actions; `writeSettings` alone is for setup and demo data. */
+export async function changeSettings<T extends z.ZodType<Record<string, unknown>>>(
+  tx: Tx,
+  orgId: string,
+  area: SettingsArea<T>,
+  value: z.output<T>,
+  audit: (entry: AuditEntry) => Promise<void>
+) {
+  const before = await readSettings(tx, orgId, area);
+  await writeSettings(tx, orgId, area, value);
+  await audit({ action: 'settings.updated', entity: { type: 'settings', label: area.key }, changes: changesBetween(before, value) });
 }
 
 export async function writeSettings<T extends z.ZodType>(tx: Tx, orgId: string, area: SettingsArea<T>, value: z.output<T>) {

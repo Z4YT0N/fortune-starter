@@ -19,13 +19,14 @@ export function localStorage(): FileStorage {
     async write(key, content) {
       const file = locate(key);
       await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(file, content);
+      // Once only: a second, slower upload must not replace content that was already checked.
+      await writeFile(file, content, { flag: 'wx' });
     },
     async read(key) {
       const file = locate(key);
       const info = await stat(file).catch(() => null);
       if (!info) return null;
-      return { size: info.size, body: Readable.toWeb(createReadStream(file)) as unknown as ReadableStream<Uint8Array> };
+      return { version: null, size: info.size, body: Readable.toWeb(createReadStream(file)) as unknown as ReadableStream<Uint8Array> };
     },
     delete: (key) => rm(locate(key), { force: true })
   };

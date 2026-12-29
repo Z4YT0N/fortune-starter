@@ -91,7 +91,7 @@ export const twoFactors = pgTable(
   (t) => [index('two_factors_user_idx').on(t.userId), appOnlyPolicy('two_factors')]
 );
 
-/** Used by Better Auth for sign-in endpoints and by `limitRate()` for our own public endpoints. */
+/** Better Auth's own counters. It deletes every row older than its longest window, so ours are elsewhere. */
 export const rateLimits = pgTable(
   'rate_limits',
   {
@@ -101,4 +101,15 @@ export const rateLimits = pgTable(
     lastRequest: bigint('last_request', { mode: 'number' }).notNull()
   },
   () => [appOnlyPolicy('rate_limits')]
+);
+
+/** Counters of `limitRate()`. */
+export const rateCounters = pgTable(
+  'rate_counters',
+  {
+    key: text('key').primaryKey(),
+    count: integer('count').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  () => [appOnlyPolicy('rate_counters')]
 );

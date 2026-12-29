@@ -14,7 +14,7 @@ export const auditList = defineList({
   id: auditLog.id,
   sortable: { createdAt: auditLog.createdAt },
   defaultSort: '-createdAt',
-  search: sql`app.normalize_text(${auditLog.actorName} || ' ' || coalesce(${auditLog.entityLabel}, ''))`,
+  search: sql`app.normalize_text(${auditLog.actorName} || ' ' || coalesce(${auditLog.actorEmail}, '') || ' ' || coalesce(${auditLog.entityLabel}, ''))`,
   filters: {
     actor: (values) => (ids().safeParse(values).success ? inArray(auditLog.actorId, values) : undefined),
     entity: (values) => inArray(auditLog.entityType, values),
@@ -36,6 +36,7 @@ export const auditList = defineList({
   export: [
     { label: 'audit.time', value: (row) => row.time, width: 20 },
     { label: 'audit.who', value: (row) => row.actorName, width: 24 },
+    { label: 'team.email', value: (row) => row.actorEmail, width: 28 },
     { label: 'audit.what', value: (row) => row.action, width: 28 },
     { label: 'audit.record', value: (row) => row.entityLabel, width: 30 },
     { label: 'audit.changes', value: (row) => (row.changes ? JSON.stringify(row.changes) : null), width: 60 },

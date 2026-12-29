@@ -18,6 +18,8 @@ export type Party = {
   email?: string | null;
 };
 
+export type BankDetails = { bankName: string; accountName: string; iban: string };
+
 /** Columns shared by every priced document: quotations, invoices, credit notes. Amounts in minor units. */
 export const documentColumns = () => ({
   customerId: uuid('customer_id').notNull(),

@@ -18,6 +18,24 @@ describe('accounts', () => {
     await visitor.close();
   });
 
+  it('offers only the sign-in addresses the app uses itself', async () => {
+    const visitor = await person(browser);
+    await visitor.signIn('sales@ofoq.example');
+    await visitor.at('/');
+    const statuses = await visitor.page.evaluate(() =>
+      Promise.all([
+        fetch('/api/auth/list-sessions').then((response) => response.status),
+        ...['update-user', 'change-email', 'delete-user', 'sign-up/email', 'revoke-sessions'].map((name) =>
+          fetch(`/api/auth/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"x"}' }).then(
+            (response) => response.status
+          )
+        )
+      ])
+    );
+    expect(new Set(statuses)).toEqual(new Set([404]));
+    await visitor.close();
+  });
+
   it('brings a person back to the page they asked for', async () => {
     const visitor = await person(browser);
     await visitor.open('/team/roles');

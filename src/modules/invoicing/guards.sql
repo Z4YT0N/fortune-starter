@@ -1,6 +1,34 @@
 -- Row locks are FOR NO KEY UPDATE: strong enough to serialise, and compatible with the lock a foreign
 -- key check takes, so two credit notes for one invoice wait for each other instead of deadlocking.
 
+-- True when a credit note takes exactly what earlier ones left of its invoice, group by group. Such a note may differ
+-- from the usual rounding by a unit, because it has to end at zero: see credit.ts. Its lines still have to add up.
+create function app.closes_invoice(note public.invoices) returns boolean language sql stable security definer set search_path = ''
+as $$
+  select not exists (
+    select 1
+    from (select o.category, o.rate, o.reason_code,
+            o.taxable - coalesce(sum(x.taxable), 0) as taxable, o.tax - coalesce(sum(x.tax), 0) as tax,
+            o.taxable_base - coalesce(sum(x.taxable_base), 0) as taxable_base, o.tax_base - coalesce(sum(x.tax_base), 0) as tax_base
+          from public.invoice_taxes o
+          left join (public.invoice_taxes x join public.invoices n on n.id = x.invoice_id and n.status = 'issued' and n.original_invoice_id = note.original_invoice_id)
+            on x.category = o.category and x.rate = o.rate and x.reason_code = o.reason_code
+          where o.invoice_id = note.original_invoice_id
+          group by o.category, o.rate, o.reason_code, o.taxable, o.tax, o.taxable_base, o.tax_base) rest
+    full join (select * from public.invoice_taxes t where t.invoice_id = note.id) mine
+      on mine.category = rest.category and mine.rate = rest.rate and mine.reason_code = rest.reason_code
+    where coalesce(mine.taxable, 0) <> coalesce(rest.taxable, 0) or coalesce(mine.tax, 0) <> coalesce(rest.tax, 0)
+      or coalesce(mine.taxable_base, 0) <> coalesce(rest.taxable_base, 0) or coalesce(mine.tax_base, 0) <> coalesce(rest.tax_base, 0)
+  )
+  and (select count(*) > 0 and sum(l.net) = note.subtotal and bool_and(l.net = round(l.quantity * l.unit_price * power(10::numeric, app.currency_exponent(note.currency))) - l.discount_amount)
+       from public.invoice_lines l where l.invoice_id = note.id)
+  and (select sum(t.taxable) = note.taxable_total and sum(t.tax) = note.tax_total and sum(t.tax_base) = note.tax_total_base
+         and sum(t.taxable_base) + sum(t.tax_base) = note.total_base
+       from public.invoice_taxes t where t.invoice_id = note.id)
+  and note.subtotal - note.discount_total = note.taxable_total and note.taxable_total + note.tax_total = note.total
+$$;
+--> statement-breakpoint
+
 -- Life of an invoice or credit note: inserted as a draft, issued once, then frozen.
 create function app.guard_invoice() returns trigger language plpgsql security definer set search_path = ''
 as $$
@@ -22,7 +50,7 @@ begin
     or new.issue_date is not null or new.issued_by is not null then perform app.fail('invoice_locked_field'); end if;
 
   if new.status = 'draft' then
-    if new.issued_at is not null or new.seller is not null or new.qr is not null then perform app.fail('invoice_locked_field'); end if;
+    if new.issued_at is not null or new.seller is not null or new.bank is not null or new.qr is not null then perform app.fail('invoice_locked_field'); end if;
     return new;
   end if;
   if tg_op = 'INSERT' then perform app.fail('invoice_must_start_as_draft'); end if;
@@ -45,11 +73,12 @@ begin
   if coalesce(new.buyer ->> 'name', '') = ''
     or (new.tax_type = 'standard' and (coalesce(new.buyer ->> 'street', '') = '' or coalesce(new.buyer ->> 'city', '') = ''))
   then perform app.fail('buyer_incomplete'); end if;
-  perform app.check_invoice_totals(new);
-
-  if new.kind = 'credit_note' then
+  if new.kind = 'invoice' then
+    perform app.check_invoice_totals(new);
+  else
     -- Locks the invoice, so credit notes and payments for it are settled one at a time.
     select * into original from public.invoices i where i.org_id = new.org_id and i.id = new.original_invoice_id for no key update;
+    if not coalesce(app.closes_invoice(new), false) then perform app.check_invoice_totals(new); end if;
     if original.kind <> 'invoice' or original.status <> 'issued' or original.currency <> new.currency
       or original.customer_id <> new.customer_id or original.exchange_rate <> new.exchange_rate then perform app.fail('credit_invalid'); end if;
     if coalesce(new.credit_reason, '') = '' then perform app.fail('credit_reason_missing'); end if;
@@ -138,3 +167,21 @@ begin
 end $$;
 --> statement-breakpoint
 create trigger payments_guard before insert or update or delete on payments for each row execute function app.guard_payment();
+--> statement-breakpoint
+
+-- What a gateway received is a fact. The app may only note that somebody dealt with it.
+revoke update, delete on gateway_receipts from app_user;
+--> statement-breakpoint
+grant update (handled_at, handled_by) on gateway_receipts to app_user;
+--> statement-breakpoint
+
+-- Amounts in the books are in this currency. It stays once there are issued documents.
+create function app.guard_base_currency() returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.invoices i where i.org_id = new.id and i.status = 'issued') then perform app.fail('base_currency_locked'); end if;
+  return new;
+end $$;
+--> statement-breakpoint
+create trigger organisations_base_currency before update of base_currency on organisations for each row
+  when (new.base_currency <> old.base_currency) execute function app.guard_base_currency();

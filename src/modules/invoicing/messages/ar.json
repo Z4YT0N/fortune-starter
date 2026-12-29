@@ -12,8 +12,14 @@
   "emptyText": "أنشئ أول فاتورة، واحفظها مسودة حتى تكون جاهزة للإصدار.",
   "paymentsEmpty": "لا توجد مدفوعات بعد",
   "paymentsEmptyText": "تظهر هنا الدفعات التي تسجّلها على الفواتير.",
-  "kinds": { "invoice": "فاتورة", "credit_note": "إشعار دائن" },
-  "taxTypes": { "standard": "فاتورة ضريبية", "simplified": "فاتورة ضريبية مبسطة" },
+  "kinds": {
+    "invoice": "فاتورة",
+    "credit_note": "إشعار دائن"
+  },
+  "taxTypes": {
+    "standard": "فاتورة ضريبية",
+    "simplified": "فاتورة ضريبية مبسطة"
+  },
   "states": {
     "draft": "مسودة",
     "issued": "صادر",
@@ -45,7 +51,10 @@
     "original": "الفاتورة الأصلية",
     "issuedBy": "أصدرها"
   },
-  "dates": { "supplyHint": "يوم الإصدار إن تُرك فارغًا", "dueHint": "حسب مدة السداد في الإعدادات إن تُرك فارغًا" },
+  "dates": {
+    "supplyHint": "يوم الإصدار إن تُرك فارغًا",
+    "dueHint": "حسب مدة السداد في الإعدادات إن تُرك فارغًا"
+  },
   "saved": "تم حفظ المسودة",
   "issue": "إصدار",
   "issueInvoice": "إصدار الفاتورة",
@@ -64,8 +73,17 @@
   "recordPayment": "تسجيل دفعة",
   "recordRefund": "تسجيل مبلغ مردود",
   "paymentSaved": "سُجّل السند {number}",
-  "methods": { "bank_transfer": "تحويل بنكي", "cash": "نقدًا", "card": "بطاقة", "cheque": "شيك", "online": "دفع إلكتروني" },
-  "paymentKinds": { "payment": "سند قبض", "refund": "سند صرف" },
+  "methods": {
+    "bank_transfer": "تحويل بنكي",
+    "cash": "نقدًا",
+    "card": "بطاقة",
+    "cheque": "شيك",
+    "online": "دفع إلكتروني"
+  },
+  "paymentKinds": {
+    "payment": "سند قبض",
+    "refund": "سند صرف"
+  },
   "note": "ملاحظة",
   "void": "إلغاء السند",
   "voidTitle": "إلغاء السند {number}؟",
@@ -98,7 +116,12 @@
   "statementEmpty": "لا توجد فواتير صادرة لهذا العميل.",
   "receivables": "المبالغ المستحقة على العملاء",
   "receivablesEmpty": "لا توجد مبالغ مستحقة.",
-  "aging": { "current": "لم يحن موعدها", "d30": "متأخرة 1–30 يومًا", "d60": "31–60 يومًا", "older": "أكثر من 60 يومًا" },
+  "aging": {
+    "current": "لم يحن موعدها",
+    "d30": "متأخرة 1–30 يومًا",
+    "d60": "31–60 يومًا",
+    "older": "أكثر من 60 يومًا"
+  },
   "sales": "المبيعات قبل الضريبة",
   "thisMonth": "هذا الشهر",
   "lastMonth": "الشهر الماضي",
@@ -131,5 +154,12 @@
       "body": "السادة {customer}،\nأصدرنا لكم الإشعار الدائن {number} بمبلغ {amount}."
     }
   },
-  "job": { "invoicing_send": "إرسال فاتورة", "invoicing_reminders": "تذكير بالفواتير المتأخرة" }
+  "job": {
+    "invoicing_send": "إرسال فاتورة",
+    "invoicing_reminders": "تذكير بالفواتير المتأخرة",
+    "invoicing_close_pages": "إغلاق صفحات دفع قديمة"
+  },
+  "unmatched": "مبلغ وصل ولم يُسجَّل",
+  "unmatchedText": "دفعه العميل إلكترونيًا، لكنه لا يطابق المتبقي على الفاتورة. أعده إليه أو سجّله حيث يخصه، ثم أكّد أنك أنهيته.",
+  "markHandled": "تمت المعالجة"
 }

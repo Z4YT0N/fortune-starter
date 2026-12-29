@@ -15,6 +15,7 @@ import { loadMessages } from '@/i18n/messages';
 import { formatDay } from '@/lib/dates';
 import { currencyLabel, formatAmount } from '@/lib/money';
 import { localName } from '@/lib/text';
+import { contactOf } from '../customers/queries';
 import { quotationById } from './service';
 
 export const emailQuotation = defineJob({
@@ -22,12 +23,16 @@ export const emailQuotation = defineJob({
   maxAttempts: 6,
   payload: z.object({ quotationId: z.uuid() }),
   async run({ payload, orgId }) {
-    const { org, quotation, document } = await withContext({ system: true, orgId: orgId! }, async (tx) => ({
-      org: (await tx.select().from(organisations).where(eq(organisations.id, orgId!)))[0],
-      quotation: await quotationById(tx, payload.quotationId),
-      document: await renderSource(tx, orgId!, 'quotation', payload.quotationId, { inlineFonts: true })
-    }));
-    if (!quotation?.buyer.email || !document) return;
+    const { org, quotation, to, document } = await withContext({ system: true, orgId: orgId! }, async (tx) => {
+      const row = await quotationById(tx, payload.quotationId);
+      return {
+        org: (await tx.select().from(organisations).where(eq(organisations.id, orgId!)))[0],
+        quotation: row,
+        to: row && (await contactOf(tx, row)).email,
+        document: await renderSource(tx, orgId!, 'quotation', payload.quotationId, { inlineFonts: true })
+      };
+    });
+    if (!quotation || !to || !document) return;
     const locale = isLocale(org.defaultLocale) ? org.defaultLocale : 'ar';
     const t = createTranslator({ locale, messages: await loadMessages(locale), namespace: 'quotations.message' });
     const values = {
@@ -38,7 +43,7 @@ export const emailQuotation = defineJob({
       validUntil: formatDay(quotation.validUntil)
     };
     await emailSender().send({
-      to: quotation.buyer.email,
+      to,
       subject: t('subject', values),
       ...emailLayout({
         locale,

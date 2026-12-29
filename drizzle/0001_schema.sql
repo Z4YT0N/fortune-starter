@@ -15,6 +15,13 @@ CREATE TABLE "accounts" (
 );
 --> statement-breakpoint
 ALTER TABLE "accounts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "rate_counters" (
+	"key" text PRIMARY KEY NOT NULL,
+	"count" integer NOT NULL,
+	"started_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "rate_counters" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "rate_limits" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"key" text NOT NULL,
@@ -152,6 +159,7 @@ CREATE TABLE "audit_log" (
 	"org_id" uuid NOT NULL,
 	"actor_id" uuid,
 	"actor_name" text NOT NULL,
+	"actor_email" text,
 	"action" text NOT NULL,
 	"entity_type" text NOT NULL,
 	"entity_id" text,
@@ -209,6 +217,7 @@ CREATE TABLE "files" (
 	"org_id" uuid NOT NULL,
 	"scope" text NOT NULL,
 	"entity_id" uuid NOT NULL,
+	"storage_version" text,
 	"storage_key" text NOT NULL,
 	"name" text NOT NULL,
 	"mime_type" text NOT NULL,
@@ -315,6 +324,23 @@ CREATE TABLE "products" (
 );
 --> statement-breakpoint
 ALTER TABLE "products" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "gateway_receipts" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"org_id" uuid NOT NULL,
+	"invoice_id" uuid NOT NULL,
+	"link_id" uuid NOT NULL,
+	"gateway" text NOT NULL,
+	"gateway_ref" text NOT NULL,
+	"amount" bigint NOT NULL,
+	"currency" char(3) NOT NULL,
+	"payment_id" uuid,
+	"handled_at" timestamp with time zone,
+	"handled_by" uuid,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "gateway_receipts_ref_key" UNIQUE("org_id","gateway","gateway_ref")
+);
+--> statement-breakpoint
+ALTER TABLE "gateway_receipts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "invoice_lines" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"org_id" uuid NOT NULL,
@@ -382,6 +408,7 @@ CREATE TABLE "invoices" (
 	"issue_date" date,
 	"issued_by" uuid,
 	"seller" jsonb,
+	"bank" jsonb,
 	"qr" text,
 	"supply_date" date,
 	"due_date" date,
@@ -401,10 +428,10 @@ CREATE TABLE "invoices" (
 	CONSTRAINT "invoices_number_key" UNIQUE("org_id","kind","seq"),
 	CONSTRAINT "invoices_number_text_key" UNIQUE("org_id","number"),
 	CONSTRAINT "invoices_issue_seq_key" UNIQUE("org_id","issue_seq"),
-	CONSTRAINT "invoices_kind_check" CHECK (kind in ('invoice', 'credit_note') and tax_type in ('standard', 'simplified')),
+	CONSTRAINT "invoices_kind_check" CHECK (kind in ('invoice', 'credit_note') and tax_type in ('standard', 'simplified') and status in ('draft', 'issued')),
 	CONSTRAINT "invoices_credit_check" CHECK ((kind = 'credit_note') = (original_invoice_id is not null)),
 	CONSTRAINT "invoices_amounts_check" CHECK (subtotal >= 0 and discount_total >= 0 and discount_total <= subtotal and tax_total >= 0 and total < 9007199254740991),
-	CONSTRAINT "invoices_rate_check" CHECK (exchange_rate > 0 and (currency <> base_currency or exchange_rate = 1))
+	CONSTRAINT "invoices_rate_check" CHECK (exchange_rate > 0 and (currency = base_currency) = (exchange_rate = 1))
 );
 --> statement-breakpoint
 ALTER TABLE "invoices" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -533,6 +560,8 @@ ALTER TABLE "saved_views" ADD CONSTRAINT "saved_views_user_id_users_id_fk" FOREI
 ALTER TABLE "customers" ADD CONSTRAINT "customers_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "products" ADD CONSTRAINT "products_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "products" ADD CONSTRAINT "products_org_id_tax_rate_id_tax_rates_org_id_id_fk" FOREIGN KEY ("org_id","tax_rate_id") REFERENCES "public"."tax_rates"("org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "gateway_receipts" ADD CONSTRAINT "gateway_receipts_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "gateway_receipts" ADD CONSTRAINT "gateway_receipts_org_id_invoice_id_invoices_org_id_id_fk" FOREIGN KEY ("org_id","invoice_id") REFERENCES "public"."invoices"("org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "invoice_lines" ADD CONSTRAINT "invoice_lines_org_id_invoice_id_invoices_org_id_id_fk" FOREIGN KEY ("org_id","invoice_id") REFERENCES "public"."invoices"("org_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "invoice_lines" ADD CONSTRAINT "invoice_lines_org_id_product_id_products_org_id_id_fk" FOREIGN KEY ("org_id","product_id") REFERENCES "public"."products"("org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "invoice_lines" ADD CONSTRAINT "invoice_lines_org_id_tax_rate_id_tax_rates_org_id_id_fk" FOREIGN KEY ("org_id","tax_rate_id") REFERENCES "public"."tax_rates"("org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -554,6 +583,7 @@ CREATE INDEX "sessions_user_idx" ON "sessions" USING btree ("user_id");--> state
 CREATE INDEX "two_factors_user_idx" ON "two_factors" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "verifications_identifier_idx" ON "verifications" USING btree ("identifier");--> statement-breakpoint
 CREATE INDEX "invitations_org_idx" ON "invitations" USING btree ("org_id","created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "invitations_one_open" ON "invitations" USING btree ("org_id","email") WHERE accepted_at is null and revoked_at is null;--> statement-breakpoint
 CREATE INDEX "members_user_idx" ON "members" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "audit_log_org_time_idx" ON "audit_log" USING btree ("org_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "audit_log_entity_idx" ON "audit_log" USING btree ("org_id","entity_type","entity_id");--> statement-breakpoint
@@ -566,6 +596,7 @@ CREATE INDEX "customers_org_created_idx" ON "customers" USING btree ("org_id","c
 CREATE INDEX "customers_search_idx" ON "customers" USING gin (search_text gin_trgm_ops);--> statement-breakpoint
 CREATE INDEX "products_org_created_idx" ON "products" USING btree ("org_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "products_search_idx" ON "products" USING gin (search_text gin_trgm_ops);--> statement-breakpoint
+CREATE INDEX "gateway_receipts_invoice_idx" ON "gateway_receipts" USING btree ("org_id","invoice_id");--> statement-breakpoint
 CREATE INDEX "invoice_lines_product_idx" ON "invoice_lines" USING btree ("org_id","product_id");--> statement-breakpoint
 CREATE INDEX "invoices_org_created_idx" ON "invoices" USING btree ("org_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "invoices_org_issue_date_idx" ON "invoices" USING btree ("org_id","issue_date");--> statement-breakpoint
@@ -599,6 +630,7 @@ CREATE VIEW "public"."invoice_balances" WITH (security_invoker = true) AS (
     where i.kind = 'invoice' and i.status = 'issued'
   );--> statement-breakpoint
 CREATE POLICY "accounts_app" ON "accounts" AS PERMISSIVE FOR ALL TO "app_user" USING (true) WITH CHECK (true);--> statement-breakpoint
+CREATE POLICY "rate_counters_app" ON "rate_counters" AS PERMISSIVE FOR ALL TO "app_user" USING (true) WITH CHECK (true);--> statement-breakpoint
 CREATE POLICY "rate_limits_app" ON "rate_limits" AS PERMISSIVE FOR ALL TO "app_user" USING (true) WITH CHECK (true);--> statement-breakpoint
 CREATE POLICY "sessions_app" ON "sessions" AS PERMISSIVE FOR ALL TO "app_user" USING (true) WITH CHECK (true);--> statement-breakpoint
 CREATE POLICY "two_factors_app" ON "two_factors" AS PERMISSIVE FOR ALL TO "app_user" USING (true) WITH CHECK (true);--> statement-breakpoint
@@ -651,6 +683,9 @@ CREATE POLICY "customers_update" ON "customers" AS PERMISSIVE FOR UPDATE TO "app
 CREATE POLICY "products_read" ON "products" AS PERMISSIVE FOR SELECT TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('products.read')));--> statement-breakpoint
 CREATE POLICY "products_insert" ON "products" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK (org_id = (select app.org_id()) and (select app.can('products.write')));--> statement-breakpoint
 CREATE POLICY "products_update" ON "products" AS PERMISSIVE FOR UPDATE TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('products.write'))) WITH CHECK (org_id = (select app.org_id()) and (select app.can('products.write')));--> statement-breakpoint
+CREATE POLICY "gateway_receipts_read" ON "gateway_receipts" AS PERMISSIVE FOR SELECT TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('invoices.read')));--> statement-breakpoint
+CREATE POLICY "gateway_receipts_insert" ON "gateway_receipts" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK (org_id = (select app.org_id()) and (select app.is_system()));--> statement-breakpoint
+CREATE POLICY "gateway_receipts_update" ON "gateway_receipts" AS PERMISSIVE FOR UPDATE TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('payments.record'))) WITH CHECK (org_id = (select app.org_id()) and (select app.can('payments.record')));--> statement-breakpoint
 CREATE POLICY "invoice_lines_read" ON "invoice_lines" AS PERMISSIVE FOR SELECT TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('invoices.read')));--> statement-breakpoint
 CREATE POLICY "invoice_lines_insert" ON "invoice_lines" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK (org_id = (select app.org_id()) and (select app.can('invoices.write')));--> statement-breakpoint
 CREATE POLICY "invoice_lines_update" ON "invoice_lines" AS PERMISSIVE FOR UPDATE TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('invoices.write'))) WITH CHECK (org_id = (select app.org_id()) and (select app.can('invoices.write')));--> statement-breakpoint

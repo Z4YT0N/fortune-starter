@@ -19,8 +19,10 @@ import { readSettings } from '@/core/settings/settings';
 import { daysBetween, formatDay } from '@/lib/dates';
 import { currencyLabel, formatAmount } from '@/lib/money';
 import { localName } from '@/lib/text';
+import { contactOf } from '../customers/queries';
+import { customers } from '../customers/schema';
 import { invoiceBalances, invoices } from './schema';
-import { balanceOf } from './payments';
+import { balanceOf, closeStalePages } from './payments';
 import { invoiceById } from './service';
 import { invoicingSettings } from './settings';
 
@@ -37,10 +39,11 @@ export const sendInvoice = defineJob({
       const [org] = await tx.select().from(organisations).where(eq(organisations.id, orgId!));
       const invoice = await invoiceById(tx, payload.invoiceId);
       const balance = await balanceOf(tx, payload.invoiceId);
+      const contact = invoice && (await contactOf(tx, invoice));
       const document = payload.channel === 'email' ? await renderSource(tx, orgId!, 'invoice', payload.invoiceId, { inlineFonts: true }) : null;
-      return { org, invoice, balance, document };
+      return { org, invoice, contact, balance, document };
     });
-    const { org, invoice, balance, document } = data;
+    const { org, invoice, contact, balance, document } = data;
     if (!invoice?.number) return;
     // Paid since the reminder was planned.
     if (payload.reason === 'overdue' && (!balance || balance.balance <= 0)) return;
@@ -55,7 +58,7 @@ export const sendInvoice = defineJob({
       amount: `${formatAmount(payload.reason === 'overdue' ? balance!.balance : invoice.total, invoice.currency)} ${currencyLabel(invoice.currency, locale)}`,
       due: formatDay(invoice.dueDate)
     };
-    const to = payload.channel === 'email' ? invoice.buyer.email : whatsappNumber(invoice.buyer.phone);
+    const to = payload.channel === 'email' ? contact!.email : whatsappNumber(contact!.phone);
     try {
       if (!to) throw new Error('The customer has no address for this channel.');
       const link = shareLink({ orgId: orgId!, type: 'invoice', id: invoice.id });
@@ -99,19 +102,27 @@ const remindOverdue = defineJob({
     await withContext({ system: true, orgId: orgId! }, async (tx) => {
       const { reminderEveryDays } = await readSettings(tx, orgId!, invoicingSettings);
       const late = await tx
-        .select({ id: invoices.id, dueDate: invoices.dueDate, buyer: invoices.buyer })
+        .select({ id: invoices.id, dueDate: invoices.dueDate, email: customers.email })
         .from(invoices)
         .innerJoin(invoiceBalances, eq(invoiceBalances.invoiceId, invoices.id))
-        .where(and(gt(invoiceBalances.balance, 0), isNotNull(invoices.dueDate), lt(invoices.dueDate, payload.day)));
+        .innerJoin(customers, eq(customers.id, invoices.customerId))
+        .where(and(isNotNull(customers.email), gt(invoiceBalances.balance, 0), isNotNull(invoices.dueDate), lt(invoices.dueDate, payload.day)));
       for (const invoice of late) {
-        if (!invoice.buyer.email || daysBetween(invoice.dueDate!, payload.day) % reminderEveryDays !== 0) continue;
+        if (daysBetween(invoice.dueDate!, payload.day) % reminderEveryDays !== 0) continue;
         await enqueue(tx, sendInvoice, { invoiceId: invoice.id, channel: 'email', reason: 'overdue' }, { orgId, key: `reminder:${invoice.id}:${payload.day}` });
       }
     });
   }
 });
 
-export const invoicingJobs = [sendInvoice, remindOverdue] as JobDefinition[];
+/** Added whenever the amount due changes. */
+export const closePages = defineJob({
+  type: 'invoicing.close_pages',
+  payload: z.object({ invoiceId: z.uuid() }),
+  run: ({ payload, orgId }) => closeStalePages(orgId!, payload.invoiceId)
+});
+
+export const invoicingJobs = [sendInvoice, remindOverdue, closePages] as JobDefinition[];
 export const invoicingSchedules: DailySchedule[] = [
   {
     key: 'invoicing.reminders',

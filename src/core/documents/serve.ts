@@ -18,11 +18,13 @@ export type RenderTools = {
   settings: ReturnType<typeof documentSettings.schema.parse>;
   logo: string | null;
   inlineFonts: boolean;
+  /** Asked through a customer's link. Return null for what the customer must not see yet. */
+  shared?: boolean;
 };
 
 export const documentSource = (type: string): DocumentSource | undefined => Object.assign({}, ...moduleServers.map((module) => module.documents ?? {}))[type];
 
-export async function renderSource(tx: Tx, orgId: string, type: string, id: string, options: { inlineFonts: boolean }) {
+export async function renderSource(tx: Tx, orgId: string, type: string, id: string, options: Pick<RenderTools, 'inlineFonts' | 'shared'>) {
   const source = documentSource(type);
   if (!source) return null;
   const [org] = await tx.select().from(organisations).where(eq(organisations.id, orgId));

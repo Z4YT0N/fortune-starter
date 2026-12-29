@@ -15,15 +15,22 @@ payment versions unless `ALLOW_LOCAL_DRIVERS=true`.
 
 ## WhatsApp
 
-Meta allows a business to start a conversation only with an approved template. Create a template named
-`document_ready` in Arabic and English with the parameters listed in `src/core/integrations/whatsapp/meta.ts`.
+Meta allows a business to start a conversation only with an approved template. Create these three in the languages of
+the project, each with four body variables: customer, document number, amount, link.
+
+| Template | Sent |
+|---|---|
+| `invoice_issued` | when somebody sends an invoice |
+| `invoice_overdue` | as a reminder, if reminders are switched on |
+| `invoice_credit_note` | when somebody sends a credit note |
 
 ## Online payment
 
 The invoice menu makes a payment link for the amount due. When the gateway calls
 `/api/webhooks/payments/<organisation>/<link>`, the app ignores what the call says and asks the gateway with its own
-key. A forged call therefore changes nothing. Money that does not fit the invoice is not recorded; the people who
-record payments get a notification.
+key. A forged call therefore changes nothing. When the amount due changes, a job closes the pages that ask for the old
+amount. If money arrives that does not fit the invoice, the people who record payments get a notification, and the
+invoice shows it until somebody marks it as handled.
 
 ## Files
 

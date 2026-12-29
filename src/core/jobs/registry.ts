@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { moduleServers } from '@/modules/server';
 import { deleteAbandonedUploads, deleteStoredFile } from '../files/files';
 import { withContext } from '../db/client';
+import { deleteOldCounters } from '../rate-limit';
 import { defineJob, deleteOldJobs, type JobDefinition } from './jobs';
 import type { DailySchedule } from './schedule';
 import { sql } from 'drizzle-orm';
@@ -14,6 +15,7 @@ const cleanUp = defineJob({
   async run({ orgId }) {
     await deleteAbandonedUploads(orgId!);
     await deleteOldJobs();
+    await deleteOldCounters();
     await withContext({ system: true, orgId: orgId! }, (tx) =>
       tx.execute(sql`delete from notifications where org_id = ${orgId} and created_at < now() - interval '180 days'`)
     );

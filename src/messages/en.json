@@ -321,14 +321,17 @@
         "password_reset": "reset their password",
         "password_changed": "changed their password",
         "two_factor_enabled": "turned on two-step verification",
-        "two_factor_disabled": "turned off two-step verification"
+        "two_factor_disabled": "turned off two-step verification",
+        "renamed": "changed their name",
+        "code_requested": "entered the right password and was asked for a code"
       },
       "member": {
         "invited": "invited a member",
         "invitation_revoked": "withdrew an invitation",
         "role_changed": "changed a member’s role",
         "disabled": "disabled an account",
-        "enabled": "enabled an account"
+        "enabled": "enabled an account",
+        "invitation_resent": "sent an invitation again"
       },
       "role": {
         "created": "created a role",
@@ -385,7 +388,8 @@
       "payment": {
         "recorded": "recorded a payment",
         "refunded": "recorded a refund",
-        "voided": "voided a receipt"
+        "voided": "voided a receipt",
+        "receipt_handled": "dealt with an online payment that did not match"
       },
       "job": {
         "retried": "ran a job again"
@@ -430,7 +434,18 @@
       "idScheme": "ID type",
       "archivedAt": "Archived on",
       "reason": "Reason",
-      "method": "Method"
+      "method": "Method",
+      "name": "Name",
+      "language": "Document language",
+      "bankName": "Bank",
+      "accountName": "Account name",
+      "iban": "IBAN",
+      "footer": "Footer",
+      "terms": "Terms",
+      "paymentTermDays": "Payment term",
+      "validityDays": "Validity",
+      "overdueReminders": "Overdue reminders",
+      "reminderEveryDays": "Reminder interval"
     }
   },
   "jobs": {
@@ -672,7 +687,8 @@
     "online_payment_off": "Online payment is switched off.",
     "nothing_due": "Nothing is due on this invoice.",
     "quotation_locked": "The quotation cannot be changed in its current state.",
-    "quotation_not_accepted": "Mark the quotation as accepted before turning it into an invoice."
+    "quotation_not_accepted": "Mark the quotation as accepted before turning it into an invoice.",
+    "exchange_rate_missing": "Enter the exchange rate to the currency of the books."
   },
   "dev": {
     "outbox": "Local messages",
@@ -681,6 +697,7 @@
     "payTitle": "Test payment page",
     "payText": "No money moves here.",
     "pay": "Pay {amount}",
-    "paid": "This page is paid or closed"
+    "paid": "This page is paid or closed",
+    "closed": "This page was closed. Ask for a new link."
   }
 }

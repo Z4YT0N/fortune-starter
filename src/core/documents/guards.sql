@@ -29,19 +29,25 @@ begin
     or inv.total_base <> round(inv.taxable_total * to_base) + inv.tax_total_base
   then perform app.fail('totals_mismatch'); end if;
 
-  -- Every group of lines has one tax row, its share of the discount is right to the unit, and its VAT is
-  -- the rounded product of taxable amount and rate.
+  -- Every group of lines has one tax row with its share of the discount, and its VAT is the rounded product of
+  -- taxable amount and rate.
   select count(*) into bad
-  from (select l.tax_category, l.tax_rate, coalesce(l.tax_reason_code, '') as reason_code, sum(l.net) as net
-        from public.invoice_lines l where l.invoice_id = inv.id group by 1, 2, 3) g
+  from (
+    -- The discount by largest remainder, a tie to the group that comes first: allocate() in calculate.ts.
+    select p.*, p.part + case when row_number() over (order by p.rest desc, p.first_line) <= inv.discount_total - sum(p.part) over () then 1 else 0 end as discount
+    from (select n.*, coalesce(div(inv.discount_total * n.net, nullif(inv.subtotal, 0)), 0) as part, coalesce(mod(inv.discount_total * n.net, nullif(inv.subtotal, 0)), 0) as rest
+          from (select l.tax_category, l.tax_rate, coalesce(l.tax_reason_code, '') as reason_code, sum(l.net) as net, min(l.position) as first_line
+                from public.invoice_lines l where l.invoice_id = inv.id group by 1, 2, 3) n) p
+  ) g
   full join (select * from public.invoice_taxes x where x.invoice_id = inv.id) t
     on t.category = g.tax_category and t.rate = g.tax_rate and t.reason_code = g.reason_code
   where g.net is null or t.taxable is null
-    or abs(t.taxable - (g.net - inv.discount_total * g.net / nullif(inv.subtotal, 0))) >= 1
+    or t.taxable <> g.net - g.discount
     or t.tax <> round(t.taxable * t.rate / 100)
-    or t.taxable_base <> round(t.taxable * to_base)
+    or abs(t.taxable_base - t.taxable * to_base) >= 2
     or t.tax_base <> round(t.tax * to_base);
   if bad > 0 or (select sum(t.taxable) <> inv.taxable_total or sum(t.tax) <> inv.tax_total or sum(t.tax_base) <> inv.tax_total_base
+                 or sum(t.taxable_base) <> inv.total_base - inv.tax_total_base
                  from public.invoice_taxes t where t.invoice_id = inv.id)
   then perform app.fail('totals_mismatch'); end if;
 end $$;

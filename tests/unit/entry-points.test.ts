@@ -31,7 +31,7 @@ describe('entry points', () => {
   it.each(files.filter((file) => /^['"]use server['"]/.test(source(file))))('%s exports only wrapped actions', (file) => {
     const exports = [...source(file).matchAll(/^export (.*)/gm)].map((match) => match[1]).filter((line) => !line.startsWith('type '));
     expect(exports.length).toBeGreaterThan(0);
-    for (const line of exports) expect(line).toMatch(/^const \w+ = (defineAction|definePublicAction)\(/);
+    for (const line of exports) expect(line).toMatch(/^const \w+ = (defineAction|defineLongAction|definePublicAction)\(/);
   });
 
   it('has no other server action, except the button of the pretend payment page', () => {

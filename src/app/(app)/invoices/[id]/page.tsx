@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -15,12 +15,12 @@ import { todayIn } from '@/lib/dates';
 import { currencyLabel, formatAmount } from '@/lib/money';
 import { localName } from '@/lib/text';
 import { isId } from '@/lib/validation';
-import { DocumentButtons, DraftActions, IssuedActions, PaymentSheet, VoidPayment } from '@/modules/invoicing/components/invoice-actions';
+import { DocumentButtons, DraftActions, IssuedActions, PaymentSheet, ReceiptHandled, VoidPayment } from '@/modules/invoicing/components/invoice-actions';
 import { Settlement } from '@/modules/invoicing/components/settlement';
 import { InvoiceStateTag } from '@/modules/invoicing/components/state-tag';
 import { invoiceState } from '@/modules/invoicing/list';
 import { balanceOf } from '@/modules/invoicing/payments';
-import { invoices, payments } from '@/modules/invoicing/schema';
+import { gatewayReceipts, invoices, payments } from '@/modules/invoicing/schema';
 import { invoiceById } from '@/modules/invoicing/service';
 
 export default definePage({ permission: 'invoices.read' }, async ({ ctx, params }) => {
@@ -35,12 +35,16 @@ export default definePage({ permission: 'invoices.read' }, async ({ ctx, params 
       balance: await balanceOf(tx, id),
       original: invoice.originalInvoiceId ? await invoiceById(tx, invoice.originalInvoiceId) : null,
       receipts: await tx.select().from(payments).where(eq(payments.invoiceId, id)).orderBy(asc(payments.createdAt)),
+      unmatched: await tx
+        .select()
+        .from(gatewayReceipts)
+        .where(and(eq(gatewayReceipts.invoiceId, id), isNull(gatewayReceipts.paymentId), isNull(gatewayReceipts.handledAt))),
       notes: await tx.select().from(invoices).where(eq(invoices.originalInvoiceId, id)).orderBy(asc(invoices.createdAt)),
       attachments: await filesOf(tx, 'invoices', id)
     };
   });
   if (!data) notFound();
-  const { invoice, balance, original, receipts, notes, attachments } = data;
+  const { invoice, balance, original, receipts, unmatched, notes, attachments } = data;
   const today = todayIn(ctx.org.timezone);
   const state = invoiceState({ ...invoice, paymentStatus: balance?.paymentStatus ?? null }, today);
   const url = documentUrl('invoice', invoice.id);
@@ -57,7 +61,7 @@ export default definePage({ permission: 'invoices.read' }, async ({ ctx, params 
       >
         <DocumentButtons url={url} />
         {isDraft ? (
-          <DraftActions id={invoice.id} kind={invoice.kind} amount={amount} can={can} />
+          <DraftActions id={invoice.id} version={invoice.updatedAt.toISOString()} kind={invoice.kind} amount={amount} can={can} />
         ) : (
           <>
             <IssuedActions id={invoice.id} kind={invoice.kind} balance={balance?.balance ?? 0} can={can} online={Boolean(paymentGateway())} />
@@ -124,6 +128,24 @@ export default definePage({ permission: 'invoices.read' }, async ({ ctx, params 
               ]}
             />
           </Panel>
+
+          {unmatched.length > 0 && (
+            <Panel title={<Status tone='warning'>{t('unmatched')}</Status>}>
+              <p className='mb-3 text-sm text-muted-foreground'>{t('unmatchedText')}</p>
+              <ul className='space-y-3'>
+                {unmatched.map((receipt) => (
+                  <li key={receipt.id}>
+                    <Money amount={receipt.amount} currency={receipt.currency} locale={ctx.locale} className='font-medium' />
+                    <p className='text-sm text-muted-foreground'>
+                      <DateTime value={receipt.createdAt} timeZone={ctx.org.timezone} />
+                    </p>
+                    <Ltr className='block text-xs break-all text-muted-foreground'>{receipt.gatewayRef}</Ltr>
+                    {can.record && <ReceiptHandled id={receipt.id} />}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
 
           {invoice.kind === 'invoice' && !isDraft && (
             <Panel title={t('payments')} flush>

@@ -41,7 +41,13 @@ export default definePage({ permission: 'quotations.read' }, async ({ ctx, param
       >
         <DocumentButtons url={url} />
         {ctx.can('quotations.write') && !quotation.convertedInvoiceId && (
-          <QuotationActions id={quotation.id} number={quotation.number!} status={quotation.status} canConvert={ctx.can('quotations.convert')} />
+          <QuotationActions
+            id={quotation.id}
+            number={quotation.number!}
+            status={quotation.status}
+            canConvert={ctx.can('quotations.convert')}
+            foreign={quotation.currency === ctx.org.baseCurrency ? null : { from: quotation.currency, to: ctx.org.baseCurrency }}
+          />
         )}
       </PageHeader>
       <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]'>

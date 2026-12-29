@@ -1,6 +1,6 @@
 {
-  "id": "6dad593b-9e9e-4d77-bebc-b01e6a663efa",
-  "prevId": "83b1e5d8-d36b-49bc-ba83-04de12090848",
+  "id": "5657ae0d-132a-4359-af19-907a5c974681",
+  "prevId": "7ab93df5-b32c-48b9-84a3-3c16cc7f44ae",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -127,6 +127,49 @@
       "policies": {
         "accounts_app": {
           "name": "accounts_app",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "app_user"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.rate_counters": {
+      "name": "rate_counters",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "rate_counters_app": {
+          "name": "rate_counters_app",
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
@@ -675,6 +718,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invitations_one_open": {
+          "name": "invitations_one_open",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "accepted_at is null and revoked_at is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1327,6 +1392,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "actor_email": {
+          "name": "actor_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "action": {
           "name": "action",
           "type": "text",
@@ -1863,6 +1934,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "storage_version": {
+          "name": "storage_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "storage_key": {
           "name": "storage_key",
@@ -2978,6 +3055,183 @@
       },
       "isRLSEnabled": false
     },
+    "public.gateway_receipts": {
+      "name": "gateway_receipts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_id": {
+          "name": "link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gateway": {
+          "name": "gateway",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gateway_ref": {
+          "name": "gateway_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_id": {
+          "name": "payment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handled_at": {
+          "name": "handled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handled_by": {
+          "name": "handled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "gateway_receipts_invoice_idx": {
+          "name": "gateway_receipts_invoice_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "gateway_receipts_org_id_organisations_id_fk": {
+          "name": "gateway_receipts_org_id_organisations_id_fk",
+          "tableFrom": "gateway_receipts",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "gateway_receipts_org_id_invoice_id_invoices_org_id_id_fk": {
+          "name": "gateway_receipts_org_id_invoice_id_invoices_org_id_id_fk",
+          "tableFrom": "gateway_receipts",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "org_id",
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gateway_receipts_ref_key": {
+          "name": "gateway_receipts_ref_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "gateway",
+            "gateway_ref"
+          ]
+        }
+      },
+      "policies": {
+        "gateway_receipts_read": {
+          "name": "gateway_receipts_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "org_id = (select app.org_id()) and (select app.can('invoices.read'))"
+        },
+        "gateway_receipts_insert": {
+          "name": "gateway_receipts_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "org_id = (select app.org_id()) and (select app.is_system())"
+        },
+        "gateway_receipts_update": {
+          "name": "gateway_receipts_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "org_id = (select app.org_id()) and (select app.can('payments.record'))",
+          "withCheck": "org_id = (select app.org_id()) and (select app.can('payments.record'))"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.invoice_lines": {
       "name": "invoice_lines",
       "schema": "",
@@ -3530,6 +3784,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "bank": {
+          "name": "bank",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "qr": {
           "name": "qr",
           "type": "text",
@@ -3852,7 +4112,7 @@
       "checkConstraints": {
         "invoices_kind_check": {
           "name": "invoices_kind_check",
-          "value": "kind in ('invoice', 'credit_note') and tax_type in ('standard', 'simplified')"
+          "value": "kind in ('invoice', 'credit_note') and tax_type in ('standard', 'simplified') and status in ('draft', 'issued')"
         },
         "invoices_credit_check": {
           "name": "invoices_credit_check",
@@ -3864,7 +4124,7 @@
         },
         "invoices_rate_check": {
           "name": "invoices_rate_check",
-          "value": "exchange_rate > 0 and (currency <> base_currency or exchange_rate = 1)"
+          "value": "exchange_rate > 0 and (currency = base_currency) = (exchange_rate = 1)"
         }
       },
       "isRLSEnabled": false

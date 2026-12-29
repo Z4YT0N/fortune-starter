@@ -4,7 +4,7 @@ import { z as zod } from 'zod';
 import { z } from '@/lib/validation';
 import { defineAction } from '../context/define-action';
 import { AppError } from '../errors';
-import { writeSettings } from '../settings/settings';
+import { changeSettings } from '../settings/settings';
 import { listNumbering, saveNumberFormat } from './numbering';
 import { documentSettings } from './settings';
 
@@ -16,8 +16,7 @@ export const saveDocumentSettings = defineAction(
     input: z.object({ language: z.enum(['ar', 'bilingual']), bankName: line, accountName: line, iban: line, footer: zod.string().trim().max(500, 'too_long') })
   },
   async ({ ctx, tx, input, audit }) => {
-    await writeSettings(tx, ctx.org.id, documentSettings, input);
-    await audit({ action: 'settings.updated', entity: { type: 'settings', label: 'documents' } });
+    await changeSettings(tx, ctx.org.id, documentSettings, input, audit);
   }
 );
 

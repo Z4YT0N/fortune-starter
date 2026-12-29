@@ -43,3 +43,9 @@ export const partyOf = (customer: Customer): Party => ({
   phone: customer.phone,
   email: customer.email
 });
+
+/** Where to write to the customer of a document: their details of today, or the ones on the document if they have none. */
+export async function contactOf(tx: Tx, document: { customerId: string; buyer: Party }) {
+  const customer = await customerById(tx, document.customerId);
+  return { email: customer?.email ?? document.buyer.email ?? null, phone: customer?.phone ?? document.buyer.phone ?? null };
+}

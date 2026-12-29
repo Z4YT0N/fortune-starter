@@ -29,7 +29,17 @@ import { copyText } from '@/lib/clipboard';
 import { submitProps, useActionForm } from '@/lib/form';
 import { currencyExponent, minorToDecimal } from '@/lib/money';
 import { text, z } from '@/lib/validation';
-import { createPaymentLink, deleteDraft, issueInvoice, recordPayment, refreshPayments, sendInvoice, startCreditNote, voidPayment } from '../actions';
+import {
+  createPaymentLink,
+  deleteDraft,
+  issueInvoice,
+  markReceiptHandled,
+  recordPayment,
+  refreshPayments,
+  sendInvoice,
+  startCreditNote,
+  voidPayment
+} from '../actions';
 import { PAYMENT_METHODS, paymentInput } from '../input';
 
 /** Prints the page the customer would receive, not the screen: loads it out of sight and prints that. */
@@ -43,6 +53,17 @@ export function printDocument(url: string) {
     setTimeout(() => frame.remove(), 60_000);
   });
   document.body.append(frame);
+}
+
+export function ReceiptHandled({ id }: { id: string }) {
+  const t = useTranslations('invoicing');
+  const common = useTranslations('common');
+  const { run, pending } = useAction(markReceiptHandled, { done: common('saved') });
+  return (
+    <LoadingButton variant='outline' size='sm' className='mt-1.5' loading={pending} disabled={pending} onClick={() => run({ id })}>
+      {t('markHandled')}
+    </LoadingButton>
+  );
 }
 
 export function DocumentButtons({ url }: { url: string }) {
@@ -61,7 +82,7 @@ export function DocumentButtons({ url }: { url: string }) {
 
 type Can = { write: boolean; issue: boolean; credit: boolean; record: boolean };
 
-export function DraftActions({ id, kind, amount, can }: { id: string; kind: string; amount: string; can: Can }) {
+export function DraftActions({ id, version, kind, amount, can }: { id: string; version: string; kind: string; amount: string; can: Can }) {
   const t = useTranslations('invoicing');
   const common = useTranslations('common');
   const router = useRouter();
@@ -96,7 +117,7 @@ export function DraftActions({ id, kind, amount, can }: { id: string; kind: stri
           text={t('issueText')}
           confirm={t('issue')}
           action={issueInvoice}
-          input={{ id }}
+          input={{ id, version }}
           onSuccess={({ number }) => toast.success(t('issued', { number }))}
         >
           {t(kind === 'credit_note' ? 'issueCredit' : 'issueInvoice')}

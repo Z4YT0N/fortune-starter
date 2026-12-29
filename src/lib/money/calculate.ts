@@ -58,7 +58,7 @@ export type DocumentTotals = {
  *  2. Document discount, shared over the VAT groups in proportion to their nets. The units lost to
  *     rounding go to the largest remainders; a tie goes to the earlier group.
  *  3. VAT per group = round(taxable x rate). Never the sum of the VAT printed on the lines.
- *  4. Total = taxable + VAT. Amounts in the base currency are converted per VAT group.
+ *  4. Total = taxable + VAT. In the base currency VAT is converted per group, and the taxable total once.
  */
 export function calculateDocument(input: DocumentInput): DocumentTotals {
   const exponent = currencyExponent(input.currency);
@@ -94,10 +94,15 @@ export function calculateDocument(input: DocumentInput): DocumentTotals {
       ? divideRound(amount * rate.units * 10n ** BigInt(baseShift), 10n ** BigInt(rate.scale))
       : divideRound(amount * rate.units, 10n ** BigInt(rate.scale - baseShift));
 
+  const taxableTotal = subtotal - discountTotal;
+  const taxables = ordered.map((group, index) => group.net - shares[index]);
+  // Converted once and then shared, so the groups add up to the total in the books as well.
+  const taxablesBase = allocate(toBase(taxableTotal), taxables);
+
   let taxTotal = 0n;
   let taxTotalBase = 0n;
-  const taxes = ordered.map(({ line, net }, index): TaxGroup => {
-    const taxable = net - shares[index];
+  const taxes = ordered.map(({ line }, index): TaxGroup => {
+    const taxable = taxables[index];
     const tax = percentOf(taxable, parseDecimal(line.taxRate));
     const taxBase = toBase(tax);
     taxTotal += tax;
@@ -109,12 +114,11 @@ export function calculateDocument(input: DocumentInput): DocumentTotals {
       reason: line.taxReason ?? null,
       taxable: toSafeNumber(taxable),
       tax: toSafeNumber(tax),
-      taxableBase: toSafeNumber(toBase(taxable)),
+      taxableBase: toSafeNumber(taxablesBase[index]),
       taxBase: toSafeNumber(taxBase)
     };
   });
 
-  const taxableTotal = subtotal - discountTotal;
   return {
     lines: lines.map((line) => ({
       discountAmount: toSafeNumber(line.discount),

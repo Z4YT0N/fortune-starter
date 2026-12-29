@@ -1,18 +1,22 @@
 'use server';
 
-import { eq } from 'drizzle-orm';
-import { defineAction } from '@/core/context/define-action';
+import { and, eq, isNull } from 'drizzle-orm';
+import { withOrg } from '@/core/context/context';
+import { defineAction, defineLongAction } from '@/core/context/define-action';
 import { AppError } from '@/core/errors';
 import { whatsappNumber } from '@/core/integrations/whatsapp';
 import { enqueue } from '@/core/jobs/jobs';
 import { notifyHolders } from '@/core/notifications/notify';
+import { changeSettings } from '@/core/settings/settings';
 import { currencyExponent, formatAmount, parseDecimal, toMinor, toSafeNumber } from '@/lib/money';
 import { id, optionalText, text, z } from '@/lib/validation';
+import { contactOf } from '../customers/queries';
 import { invoiceInput, paymentInput } from './input';
-import { sendInvoice as sendJob } from './jobs';
-import { balanceOf, openPaymentPage, syncPaymentPage } from './payments';
-import { invoices, paymentLinks, payments } from './schema';
+import { closePages, sendInvoice as sendJob } from './jobs';
+import { openPaymentPage, syncPaymentPage } from './payments';
+import { gatewayReceipts, invoices, paymentLinks, payments } from './schema';
 import { draftCreditNote, invoiceById, issueInvoice as issue, saveDraft } from './service';
+import { invoicingSettings } from './settings';
 
 const byId = z.object({ id: id() });
 
@@ -31,25 +35,29 @@ export const saveInvoice = defineAction(
 );
 
 /** Issues a draft. The permission differs for credit notes; the service and the database check it. */
-export const issueInvoice = defineAction({ permission: 'invoices.write', input: byId }, async ({ ctx, tx, input, audit }) => {
-  const draft = await invoiceById(tx, input.id);
-  if (!draft) throw new AppError('not_found');
-  if (!ctx.can(draft.kind === 'credit_note' ? 'invoices.credit' : 'invoices.issue')) throw new AppError('forbidden');
-  const issued = await issue(tx, ctx, input.id);
-  const amount = formatAmount(issued.total, issued.currency);
-  await audit({
-    action: issued.kind === 'credit_note' ? 'invoice.credited' : 'invoice.issued',
-    entity: { type: 'invoice', id: issued.id, label: issued.number },
-    changes: { total: { to: amount } }
-  });
-  await notifyHolders(tx, ctx.org.id, 'payments.record', {
-    type: 'invoice_issued',
-    params: { who: ctx.user.name, number: issued.number!, amount },
-    href: `/invoices/${issued.id}`,
-    except: ctx.user.id
-  });
-  return { id: issued.id, number: issued.number! };
-});
+export const issueInvoice = defineAction(
+  { permission: 'invoices.write', input: z.object({ id: id(), version: z.string() }) },
+  async ({ ctx, tx, input, audit }) => {
+    const draft = await invoiceById(tx, input.id);
+    if (!draft) throw new AppError('not_found');
+    if (!ctx.can(draft.kind === 'credit_note' ? 'invoices.credit' : 'invoices.issue')) throw new AppError('forbidden');
+    const issued = await issue(tx, ctx, input.id, input.version);
+    if (issued.originalInvoiceId) await enqueue(tx, closePages, { invoiceId: issued.originalInvoiceId }, { orgId: ctx.org.id });
+    const amount = formatAmount(issued.total, issued.currency);
+    await audit({
+      action: issued.kind === 'credit_note' ? 'invoice.credited' : 'invoice.issued',
+      entity: { type: 'invoice', id: issued.id, label: issued.number },
+      changes: { total: { to: amount } }
+    });
+    await notifyHolders(tx, ctx.org.id, 'payments.record', {
+      type: 'invoice_issued',
+      params: { who: ctx.user.name, number: issued.number!, amount },
+      href: `/invoices/${issued.id}`,
+      except: ctx.user.id
+    });
+    return { id: issued.id, number: issued.number! };
+  }
+);
 
 export const deleteDraft = defineAction({ permission: 'invoices.write', input: byId }, async ({ tx, input, audit }) => {
   const [draft] = await tx.delete(invoices).where(eq(invoices.id, input.id)).returning();
@@ -77,6 +85,7 @@ export const recordPayment = defineAction({ permission: 'payments.record', input
     .insert(payments)
     .values({ ...details, invoiceId, amount, orgId: ctx.org.id, currency: invoice.currency })
     .returning();
+  await enqueue(tx, closePages, { invoiceId }, { orgId: ctx.org.id });
   await audit({
     action: payment.kind === 'refund' ? 'payment.refunded' : 'payment.recorded',
     entity: { type: 'invoice', id: invoice.id, label: invoice.number },
@@ -100,22 +109,43 @@ export const sendInvoice = defineAction(
   async ({ ctx, tx, input, audit }) => {
     const invoice = await invoiceById(tx, input.id);
     if (!invoice || invoice.status !== 'issued') throw new AppError('not_found');
-    if (input.channel === 'email' && !invoice.buyer.email) throw new AppError('customer_no_email');
-    if (input.channel === 'whatsapp' && !whatsappNumber(invoice.buyer.phone)) throw new AppError('customer_no_phone');
+    const contact = await contactOf(tx, invoice);
+    if (input.channel === 'email' && !contact.email) throw new AppError('customer_no_email');
+    if (input.channel === 'whatsapp' && !whatsappNumber(contact.phone)) throw new AppError('customer_no_phone');
     await enqueue(tx, sendJob, { invoiceId: invoice.id, channel: input.channel, reason: 'issued' }, { orgId: ctx.org.id });
     await audit({ action: 'invoice.sent', entity: { type: 'invoice', id: invoice.id, label: invoice.number }, changes: { channel: { to: input.channel } } });
   }
 );
 
-export const createPaymentLink = defineAction({ permission: 'payments.record', input: byId }, async ({ ctx, tx, input }) => ({
-  url: await openPaymentPage(tx, ctx, input.id)
+const GATEWAY = { name: 'gateway', max: 60, seconds: 600 };
+
+export const createPaymentLink = defineLongAction({ permission: 'payments.record', input: byId, limit: GATEWAY }, async ({ ctx, input }) => ({
+  url: await openPaymentPage(ctx, input.id)
 }));
 
 /** Asks the gateway about every open page of this invoice, for when a notification got lost. */
-export const refreshPayments = defineAction({ permission: 'payments.record', input: byId }, async ({ ctx, tx, input }) => {
-  const links = await tx.select({ id: paymentLinks.id, status: paymentLinks.status }).from(paymentLinks).where(eq(paymentLinks.invoiceId, input.id));
-  for (const link of links) if (link.status === 'open') await syncPaymentPage(ctx.org.id, link.id);
-  return { balance: (await balanceOf(tx, input.id))?.balance ?? 0 };
+export const refreshPayments = defineLongAction({ permission: 'payments.record', input: byId, limit: GATEWAY }, async ({ ctx, input }) => {
+  const links = await withOrg(ctx, (tx) =>
+    tx
+      .select({ id: paymentLinks.id })
+      .from(paymentLinks)
+      .where(and(eq(paymentLinks.invoiceId, input.id), eq(paymentLinks.status, 'open')))
+  );
+  for (const link of links) await syncPaymentPage(ctx.org.id, link.id);
+});
+
+export const markReceiptHandled = defineAction({ permission: 'payments.record', input: byId }, async ({ ctx, tx, input, audit }) => {
+  const [receipt] = await tx
+    .update(gatewayReceipts)
+    .set({ handledAt: new Date(), handledBy: ctx.user.id })
+    .where(and(eq(gatewayReceipts.id, input.id), isNull(gatewayReceipts.paymentId), isNull(gatewayReceipts.handledAt)))
+    .returning();
+  if (!receipt) throw new AppError('not_found');
+  await audit({
+    action: 'payment.receipt_handled',
+    entity: { type: 'invoice', id: receipt.invoiceId, label: receipt.gatewayRef },
+    changes: { amount: { to: formatAmount(receipt.amount, receipt.currency) } }
+  });
 });
 
 export const saveInvoicingSettings = defineAction(
@@ -129,9 +159,6 @@ export const saveInvoicingSettings = defineAction(
     })
   },
   async ({ ctx, tx, input, audit }) => {
-    const { writeSettings } = await import('@/core/settings/settings');
-    const { invoicingSettings } = await import('./settings');
-    await writeSettings(tx, ctx.org.id, invoicingSettings, { ...input, terms: input.terms ?? '' });
-    await audit({ action: 'settings.updated', entity: { type: 'settings', label: 'invoicing' } });
+    await changeSettings(tx, ctx.org.id, invoicingSettings, { ...input, terms: input.terms ?? '' }, audit);
   }
 );

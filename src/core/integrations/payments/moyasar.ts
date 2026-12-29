@@ -42,6 +42,9 @@ export function moyasarPayments(baseUrl = 'https://api.moyasar.com/v1'): Payment
         state: invoice.status === 'paid' ? 'paid' : ['initiated', 'on_hold', 'failed'].includes(invoice.status) ? 'open' : 'closed',
         payments: received.map(({ id, amount, currency }) => ({ id, amount, currency }))
       };
+    },
+    async cancelPage(ref) {
+      await call(`/invoices/${encodeURIComponent(ref)}/cancel`, { method: 'PUT' });
     }
   };
 }

@@ -321,14 +321,17 @@
         "password_reset": "استعاد كلمة المرور",
         "password_changed": "غيّر كلمة المرور",
         "two_factor_enabled": "فعّل التحقق بخطوتين",
-        "two_factor_disabled": "أوقف التحقق بخطوتين"
+        "two_factor_disabled": "أوقف التحقق بخطوتين",
+        "renamed": "غيّر اسمه",
+        "code_requested": "أدخل كلمة المرور الصحيحة، وطُلب منه رمز التحقق"
       },
       "member": {
         "invited": "دعا عضوًا",
         "invitation_revoked": "ألغى دعوة",
         "role_changed": "غيّر دور عضو",
         "disabled": "أوقف حسابًا",
-        "enabled": "فعّل حسابًا"
+        "enabled": "فعّل حسابًا",
+        "invitation_resent": "أعاد إرسال دعوة"
       },
       "role": {
         "created": "أنشأ دورًا",
@@ -385,7 +388,8 @@
       "payment": {
         "recorded": "سجّل دفعة",
         "refunded": "سجّل مبلغًا مردودًا",
-        "voided": "ألغى سندًا"
+        "voided": "ألغى سندًا",
+        "receipt_handled": "أنهى معالجة مبلغ إلكتروني غير مطابق"
       },
       "job": {
         "retried": "أعاد تشغيل مهمة"
@@ -430,7 +434,18 @@
       "idScheme": "نوع الهوية",
       "archivedAt": "تاريخ الأرشفة",
       "reason": "السبب",
-      "method": "الطريقة"
+      "method": "الطريقة",
+      "name": "الاسم",
+      "language": "لغة المستندات",
+      "bankName": "اسم البنك",
+      "accountName": "اسم الحساب",
+      "iban": "الآيبان",
+      "footer": "التذييل",
+      "terms": "الشروط",
+      "paymentTermDays": "مدة السداد",
+      "validityDays": "مدة الصلاحية",
+      "overdueReminders": "التذكير بالمتأخرات",
+      "reminderEveryDays": "تكرار التذكير"
     }
   },
   "jobs": {
@@ -672,7 +687,8 @@
     "online_payment_off": "الدفع الإلكتروني غير مفعّل.",
     "nothing_due": "لا يوجد مبلغ مستحق على الفاتورة.",
     "quotation_locked": "لا يمكن تعديل عرض السعر في حالته الحالية.",
-    "quotation_not_accepted": "سجّل قبول العرض قبل تحويله إلى فاتورة."
+    "quotation_not_accepted": "سجّل قبول العرض قبل تحويله إلى فاتورة.",
+    "exchange_rate_missing": "اكتب سعر الصرف إلى عملة الدفاتر."
   },
   "dev": {
     "outbox": "الرسائل المحلية",
@@ -681,6 +697,7 @@
     "payTitle": "صفحة دفع تجريبية",
     "payText": "لا تتحرك أي أموال هنا.",
     "pay": "ادفع {amount}",
-    "paid": "هذه الصفحة مدفوعة أو مغلقة"
+    "paid": "هذه الصفحة مدفوعة أو مغلقة",
+    "closed": "أُغلقت هذه الصفحة. اطلب رابطًا جديدًا."
   }
 }

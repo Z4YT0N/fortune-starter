@@ -7,9 +7,9 @@ import { quotationById, quotationLinesOf } from './service';
 
 export const quotationDocument: DocumentSource = {
   permission: 'quotations.read',
-  async render(tx, id, { org, settings, logo, inlineFonts }) {
+  async render(tx, id, { org, settings, logo, inlineFonts, shared }) {
     const quotation = await quotationById(tx, id);
-    if (!quotation) return null;
+    if (!quotation || (shared && quotation.status === 'draft')) return null;
     const lines = await quotationLinesOf(tx, id);
     const { taxes } = calculateDocument({ ...quotation, lines });
     const html = await renderDocument(

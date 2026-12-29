@@ -35,7 +35,7 @@ export default definePublicPage({ because: 'customers pay without an account; th
             </Button>
           </form>
         ) : (
-          <p className='mt-6 font-medium'>{t('paid')}</p>
+          <p className='mt-6 font-medium'>{t(page.state === 'paid' ? 'paid' : 'closed')}</p>
         )}
         <p className='mt-4 text-sm text-muted-foreground'>{t('payText')}</p>
       </div>

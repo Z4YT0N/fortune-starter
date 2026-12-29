@@ -36,7 +36,11 @@ export async function saveQuotation(tx: Tx, ctx: Who, values: z.output<typeof qu
     if (!current) throw new AppError('not_found');
     if (current.convertedInvoiceId || current.status === 'accepted' || current.status === 'rejected') throw new AppError('quotation_locked');
     if (options.version && current.updatedAt.toISOString() !== options.version) throw new AppError('changed_meanwhile');
-    await tx.update(quotations).set(content).where(eq(quotations.id, id));
+    // What the customer's link shows is what was sent. A change makes it a draft until it is sent again.
+    await tx
+      .update(quotations)
+      .set({ ...content, status: 'draft' })
+      .where(eq(quotations.id, id));
     await tx.delete(quotationLines).where(eq(quotationLines.quotationId, id));
   } else {
     [{ id }] = await tx
@@ -48,8 +52,11 @@ export async function saveQuotation(tx: Tx, ctx: Who, values: z.output<typeof qu
   return id!;
 }
 
-/** Makes a draft invoice with the same content. The quotation is locked while the invoice exists. */
-export async function convertQuotation(tx: Tx, ctx: Who, id: string): Promise<string> {
+/**
+ * Makes a draft invoice with the same content. The quotation is locked while the invoice exists. A quotation in
+ * another currency needs the rate of the day: VAT is owed in the currency of the books.
+ */
+export async function convertQuotation(tx: Tx, ctx: Who, id: string, exchangeRate = '1'): Promise<string> {
   const [quotation] = await tx.select().from(quotations).where(eq(quotations.id, id)).for('no key update');
   if (!quotation) throw new AppError('not_found');
   if (quotation.convertedInvoiceId) throw new AppError('quotation_locked');
@@ -57,7 +64,7 @@ export async function convertQuotation(tx: Tx, ctx: Who, id: string): Promise<st
   const invoiceId = await saveDraft(
     tx,
     ctx,
-    invoiceInput.parse({ ...quotation, reference: quotation.reference || quotation.number, exchangeRate: '1', lines: await quotationLinesOf(tx, id) })
+    invoiceInput.parse({ ...quotation, reference: quotation.reference || quotation.number, exchangeRate, lines: await quotationLinesOf(tx, id) })
   );
   await tx.update(quotations).set({ convertedInvoiceId: invoiceId }).where(eq(quotations.id, id));
   return invoiceId;

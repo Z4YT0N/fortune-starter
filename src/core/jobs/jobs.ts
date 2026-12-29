@@ -74,12 +74,15 @@ async function claim() {
 
 async function finish(job: typeof jobs.$inferSelect, result: Partial<typeof jobs.$inferInsert>) {
   // The token proves that this worker still owns the attempt.
-  await withContext(system, (tx) =>
+  const updated = await withContext(system, (tx) =>
     tx
       .update(jobs)
       .set({ claimToken: null, lockedUntil: null, ...result })
       .where(and(eq(jobs.id, job.id), eq(jobs.claimToken, job.claimToken!)))
+      .returning({ id: jobs.id })
   );
+  if (!updated.length) log.warn({ job: job.type, id: job.id, attempt: job.attempts }, 'job took longer than its lease and was given to another worker');
+  return updated.length > 0;
 }
 
 /** Runs due jobs one after another until none is left or the time is up. Returns how many ran. */
@@ -95,8 +98,8 @@ export async function runDueJobs(definitions: Map<string, JobDefinition>, option
       const definition = definitions.get(job.type);
       if (!definition) throw new Error(`No code handles jobs of type "${job.type}".`);
       await definition.run({ payload: definition.payload.parse(job.payload), orgId: job.orgId, attempt: job.attempts });
-      await finish(job, { status: 'done', finishedAt: new Date(), lastError: null });
-      log.info({ job: job.type, id: job.id, attempt: job.attempts, ms: Date.now() - started }, 'job done');
+      if (await finish(job, { status: 'done', finishedAt: new Date(), lastError: null }))
+        log.info({ job: job.type, id: job.id, attempt: job.attempts, ms: Date.now() - started }, 'job done');
     } catch (error) {
       const dead = job.attempts >= job.maxAttempts || !definitions.has(job.type);
       await finish(job, {

@@ -113,13 +113,23 @@ function createAuth() {
         return { context: { ...ctx, body: { ...ctx.body, email: address } } };
       }),
       after: createAuthMiddleware(async (ctx) => {
-        const user = ctx.context.session?.user;
-        if (!user || ctx.context.returned instanceof APIError) return;
+        if (ctx.context.returned instanceof APIError) return;
+        const before = ctx.context.session?.user;
+        const opened = ctx.context.newSession;
+        const address = knownAddress(opened?.session.ipAddress);
+        if (ctx.path === '/sign-in/email' && opened) {
+          // With two-factor the right password opens nothing yet, and the log must not say that it did.
+          const half = Boolean((opened.user as { twoFactorEnabled?: boolean }).twoFactorEnabled);
+          await auditForUser(opened.user, half ? 'account.code_requested' : 'account.signed_in', address);
+        } else if (ctx.path.startsWith('/two-factor/verify') && !before && opened) {
+          await auditForUser(opened.user, 'account.signed_in', address);
+        }
+        if (!before) return;
         // Confirming a code while already signed in is the last step of switching the second factor on.
-        const turnedOn = ctx.path === '/two-factor/verify-totp' && !user.twoFactorEnabled;
+        const turnedOn = ctx.path === '/two-factor/verify-totp' && !before.twoFactorEnabled;
         const action = turnedOn ? 'account.two_factor_enabled' : ACCOUNT_EVENTS[ctx.path];
-        if (action) await auditForUser(user, action);
-        if (ctx.path === '/change-password') later(() => sendAuthEmail('passwordChanged', user, { locale: localeOf(user) }));
+        if (action) await auditForUser(before, action);
+        if (ctx.path === '/change-password') later(() => sendAuthEmail('passwordChanged', before, { locale: localeOf(before) }));
       })
     },
     databaseHooks: {
@@ -129,10 +139,6 @@ function createAuth() {
           before: async (session) => {
             const { rows } = await rawDb().execute<{ ok: boolean }>(sql`select app.may_sign_in(${session.userId}) as ok`);
             if (!rows[0].ok) throw new APIError('FORBIDDEN', { code: 'ACCOUNT_DISABLED' });
-          },
-          after: async (session) => {
-            const [user] = await rawDb().select().from(tables.users).where(eq(tables.users.id, session.userId));
-            if (user) await auditForUser(user, 'account.signed_in', knownAddress(session.ipAddress));
           }
         }
       }
@@ -174,9 +180,9 @@ const activeMemberships = (userId: string) =>
   );
 
 /** Account events have no organisation of their own: they are written to the log of each one. */
-export async function auditForUser(user: { id: string; name: string }, action: string, ipAddress?: string | null) {
+export async function auditForUser(user: { id: string; name: string; email: string }, action: string, ipAddress?: string | null) {
   for (const { orgId } of await activeMemberships(user.id)) {
-    const actor = { orgId, userId: user.id, userName: user.name, ipAddress };
+    const actor = { orgId, userId: user.id, userName: user.name, userEmail: user.email, ipAddress };
     await withContext(actor, (tx) => audit(tx, actor, { action, entity: { type: 'account', id: user.id, label: user.name } }));
   }
 }

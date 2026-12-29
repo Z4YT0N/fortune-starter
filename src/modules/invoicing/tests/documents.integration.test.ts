@@ -218,17 +218,22 @@ describe('an issued invoice', () => {
 
   it('rejects a line added while it is being issued', async () => {
     const id = await as(org, (tx) => draft(tx));
-    let addLine: Promise<unknown> = Promise.resolve();
-    await as(org, async (tx) => {
+    let issuedNow = () => {};
+    const afterIssue = new Promise<void>((resolve) => (issuedNow = resolve));
+    const issuing = as(org, async (tx) => {
       await issue(tx, id);
-      addLine = as(org, (other) =>
-        other.execute(sql`insert into invoice_lines (org_id, invoice_id, position, name, quantity, unit, unit_price, discount_amount, net, tax_rate, tax_category, tax_amount, tax_rate_id)
-          values (${org.orgId}, ${id}, 9, 'x', 1, 'x', 1, 0, 100, 15, 'S', 15, ${taxRateId})`)
-      );
-      addLine.catch(() => {});
+      issuedNow();
       await new Promise((resolve) => setTimeout(resolve, 300));
     });
-    await expectCode(addLine, 'invoice_issued');
+    await afterIssue;
+    const addLine = codeOf(
+      as(org, (other) =>
+        other.execute(sql`insert into invoice_lines (org_id, invoice_id, position, name, quantity, unit, unit_price, discount_amount, net, tax_rate, tax_category, tax_amount, tax_rate_id)
+          values (${org.orgId}, ${id}, 9, 'x', 1, 'x', 1, 0, 100, 15, 'S', 15, ${taxRateId})`)
+      )
+    );
+    await issuing;
+    expect(await addLine).toBe('invoice_issued');
   });
 
   it('keeps its counter: no reset, no manual number', async () => {

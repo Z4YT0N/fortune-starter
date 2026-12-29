@@ -5,7 +5,7 @@ import { formatDay } from '@/lib/dates';
 import { html, raw, type Html } from '@/lib/html';
 import { amountInWords, currencyLabel, formatAmount, formatPrice, formatQuantity, trimDecimal } from '@/lib/money';
 import { isolateNumbers } from '@/lib/text';
-import type { Party } from './columns';
+import type { BankDetails, Party } from './columns';
 import { documentFonts } from './fonts';
 import type { DocumentSettings } from './settings';
 
@@ -26,6 +26,8 @@ export type PrintLine = {
 };
 
 export type PrintDocument = {
+  /** Frozen on an issued document. Without it, today's settings are printed. */
+  bank?: BankDetails | null;
   title: Label;
   number: string | null;
   /** Printed across the page of something that is not final. */
@@ -132,6 +134,7 @@ tr{break-inside:avoid}
  */
 export async function renderDocument(doc: PrintDocument, settings: DocumentSettings, options: { inlineFonts: boolean }): Promise<string> {
   const both = settings.language === 'bilingual';
+  const bank = doc.bank ?? settings;
   const label = ([ar, en]: Label) => (both ? html`${ar}<span class="en" dir="ltr" style="text-align:start">${en}</span>` : html`${ar}`);
   const line = ([ar, en]: Label) => (both ? html`${ar} <span class="muted" dir="ltr">${en}</span>` : html`${ar}`);
   const ltr = (value: string) => html`<bdi dir="ltr">${value}</bdi>`;
@@ -261,11 +264,11 @@ export async function renderDocument(doc: PrintDocument, settings: DocumentSetti
         </section>
         ${block(L.notes, doc.notes)}
         ${
-          settings.iban || settings.bankName
+          bank.iban || bank.bankName
             ? html`<div class="block">
                 <h2>${line(L.bank)}</h2>
-                <div>${[settings.bankName, settings.accountName].filter(Boolean).join('، ')}</div>
-                ${settings.iban ? html`<div>${line(L.iban)}: ${ltr(settings.iban)}</div>` : ''}
+                <div>${[bank.bankName, bank.accountName].filter(Boolean).join('، ')}</div>
+                ${bank.iban ? html`<div>${line(L.iban)}: ${ltr(bank.iban)}</div>` : ''}
               </div>`
             : ''
         }

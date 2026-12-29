@@ -26,6 +26,7 @@ import { invitations, members, organisations, rolePermissions, roles } from './s
 import { createOrganisation as create } from './setup';
 
 const byId = z.object({ id: id() });
+const INVITATIONS = { name: 'invite', max: 50, seconds: 3600 };
 
 async function roleById(tx: Tx, roleId: string) {
   const [role] = await tx.select().from(roles).where(eq(roles.id, roleId));
@@ -44,9 +45,8 @@ const sendInvitation = (ctx: Context, to: { email: string; name: string }, token
   });
 
 export const inviteMember = defineAction(
-  { permission: 'members.manage', input: z.object({ name: text(100), email: email(), roleId: id() }) },
+  { permission: 'members.manage', limit: INVITATIONS, input: z.object({ name: text(100), email: email(), roleId: id() }) },
   async ({ ctx, tx, input, audit, afterCommit }) => {
-    await limitRate(`invite:${ctx.org.id}`, 50, 3600);
     const role = await roleById(tx, input.roleId);
     const [existing] = await tx
       .select({ status: members.status })
@@ -67,18 +67,21 @@ export const inviteMember = defineAction(
   }
 );
 
-export const resendInvitation = defineAction({ permission: 'members.manage', input: byId }, async ({ ctx, tx, input, afterCommit }) => {
-  await limitRate(`invite:${ctx.org.id}`, 50, 3600);
-  // A fresh token: the old link stops working, and this person now answers for the invitation.
-  const { token, ...secret } = newInvitationToken();
-  const [invitation] = await tx
-    .update(invitations)
-    .set({ ...secret, invitedBy: ctx.user.id })
-    .where(and(eq(invitations.id, input.id), isNull(invitations.acceptedAt), isNull(invitations.revokedAt)))
-    .returning();
-  if (!invitation) throw new AppError('not_found');
-  afterCommit(sendInvitation(ctx, invitation, token));
-});
+export const resendInvitation = defineAction(
+  { permission: 'members.manage', limit: INVITATIONS, input: byId },
+  async ({ ctx, tx, input, audit, afterCommit }) => {
+    // A fresh token: the old link stops working, and this person now answers for the invitation.
+    const { token, ...secret } = newInvitationToken();
+    const [invitation] = await tx
+      .update(invitations)
+      .set({ ...secret, invitedBy: ctx.user.id })
+      .where(and(eq(invitations.id, input.id), isNull(invitations.acceptedAt), isNull(invitations.revokedAt)))
+      .returning();
+    if (!invitation) throw new AppError('not_found');
+    await audit({ action: 'member.invitation_resent', entity: { type: 'member', label: invitation.email } });
+    afterCommit(sendInvitation(ctx, invitation, token));
+  }
+);
 
 export const revokeInvitation = defineAction({ permission: 'members.manage', input: byId }, async ({ tx, input, audit }) => {
   const [invitation] = await tx
@@ -92,14 +95,21 @@ export const revokeInvitation = defineAction({ permission: 'members.manage', inp
 
 async function otherMember(tx: Tx, ctx: Context, memberId: string) {
   const [member] = await tx
-    .select({ id: members.id, userId: members.userId, roleId: members.roleId, status: members.status, name: users.name })
+    .select({ id: members.id, userId: members.userId, roleId: members.roleId, status: members.status, name: users.name, email: users.email })
     .from(members)
     .innerJoin(users, eq(users.id, members.userId))
-    .where(and(eq(members.id, memberId), eq(members.orgId, ctx.org.id)));
+    .where(and(eq(members.id, memberId), eq(members.orgId, ctx.org.id)))
+    .for('no key update', { of: members });
   if (!member) throw new AppError('not_found');
   if (member.userId === ctx.user.id) throw new AppError('own_membership');
   await roleById(tx, member.roleId);
   return member;
+}
+
+/** Row-level security leaves out rows that are out of reach, without an error. Nothing changed means refused. */
+async function changeMember(tx: Tx, id: string, values: { roleId?: string; status?: 'active' | 'disabled' }) {
+  const changed = await tx.update(members).set(values).where(eq(members.id, id)).returning({ id: members.id });
+  if (!changed.length) throw new AppError('role_above_yours');
 }
 
 export const changeMemberRole = defineAction(
@@ -108,7 +118,7 @@ export const changeMemberRole = defineAction(
     const member = await otherMember(tx, ctx, input.id);
     const role = await roleById(tx, input.roleId);
     const [before] = await tx.select({ name: roles.name }).from(roles).where(eq(roles.id, member.roleId));
-    await tx.update(members).set({ roleId: role.id }).where(eq(members.id, member.id));
+    await changeMember(tx, member.id, { roleId: role.id });
     await audit({
       action: 'member.role_changed',
       entity: { type: 'member', id: member.id, label: member.name },
@@ -121,9 +131,21 @@ export const setMemberStatus = defineAction(
   { permission: 'members.manage', input: z.object({ id: id(), status: z.enum(['active', 'disabled']) }) },
   async ({ ctx, tx, input, audit }) => {
     const member = await otherMember(tx, ctx, input.id);
-    await tx.update(members).set({ status: input.status }).where(eq(members.id, member.id));
-    // Signed out everywhere, at once.
-    if (input.status === 'disabled') await tx.delete(sessions).where(eq(sessions.userId, member.userId));
+    await changeMember(tx, member.id, { status: input.status });
+    if (input.status === 'disabled') {
+      await tx
+        .update(invitations)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(invitations.email, member.email), isNull(invitations.acceptedAt), isNull(invitations.revokedAt)));
+      // Signed out at once, unless they also work for another organisation: that is not ours to end.
+      const { rows } = await tx.execute<{ elsewhere: boolean }>(sql`select app.may_sign_in(${member.userId}) as elsewhere`);
+      if (rows[0].elsewhere)
+        await tx
+          .update(sessions)
+          .set({ activeOrgId: null })
+          .where(and(eq(sessions.userId, member.userId), eq(sessions.activeOrgId, ctx.org.id)));
+      else await tx.delete(sessions).where(eq(sessions.userId, member.userId));
+    }
     await audit({ action: `member.${input.status === 'disabled' ? 'disabled' : 'enabled'}`, entity: { type: 'member', id: member.id, label: member.name } });
   }
 );
@@ -142,6 +164,8 @@ export const saveRole = defineAction(
     if (roleId) {
       const role = await roleById(tx, roleId);
       if (role.isOwner) throw new AppError('role_locked');
+      // Two people who edit the same role at once: the second waits, and then replaces what the first saved.
+      await tx.select({ id: roles.id }).from(roles).where(eq(roles.id, roleId)).for('no key update');
       current = (await tx.select({ key: rolePermissions.permission }).from(rolePermissions).where(eq(rolePermissions.roleId, roleId))).map((row) => row.key);
       await tx.update(roles).set({ name: input.name, nameEn: input.nameEn }).where(eq(roles.id, roleId));
     } else {

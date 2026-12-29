@@ -18,6 +18,12 @@ export const filesOf = (tx: Tx, scope: string, entityId: string) =>
     .where(and(eq(files.scope, scope), eq(files.entityId, entityId), isNotNull(files.readyAt)))
     .orderBy(asc(files.createdAt));
 
+/** Opens the content that was checked. The address for uploading lives a few minutes longer than the check. */
+export async function readFile(file: Pick<FileRow, 'storageKey' | 'storageVersion'>) {
+  const stored = await fileStorage().read(file.storageKey);
+  return stored && stored.version === file.storageVersion ? stored : null;
+}
+
 export type UploadRequest = { scope: string; entityId: string; name: string; mimeType: string; size: number };
 
 /** Step one: reserves the file. Row-level security checks that the person may write in this scope. */
@@ -43,7 +49,8 @@ export async function confirmFile(tx: Tx, id: string) {
   if (!stored) throw new AppError('file_missing');
   const head = await firstBytes(stored.body, 16);
   if (stored.size !== file.size || !FILE_KINDS[file.mimeType]?.signature(head)) throw new AppError('file_type');
-  await tx.update(files).set({ readyAt: new Date() }).where(eq(files.id, id));
+  const [ready] = await tx.update(files).set({ readyAt: new Date(), storageVersion: stored.version }).where(eq(files.id, id)).returning({ id: files.id });
+  if (!ready) throw new AppError('forbidden');
   return file;
 }
 

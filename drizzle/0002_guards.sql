@@ -11,7 +11,14 @@ revoke insert, update, delete on document_counters from app_user;
 --> statement-breakpoint
 grant insert (org_id, kind, prefix, with_year, padding), update (prefix, with_year, padding) on document_counters to app_user;
 --> statement-breakpoint
-revoke insert, delete on members from app_user;
+revoke insert, update, delete on members from app_user;
+--> statement-breakpoint
+-- Who a membership belongs to never changes.
+grant update (role_id, status, updated_at) on members to app_user;
+--> statement-breakpoint
+revoke update, delete on invitations from app_user;
+--> statement-breakpoint
+grant update (token_hash, invited_by, expires_at, revoked_at) on invitations to app_user;
 --> statement-breakpoint
 
 -- Audit log: append only, for everyone.
@@ -84,6 +91,18 @@ as $$ begin if new.is_owner <> old.is_owner or new.org_id <> old.org_id then per
 create trigger roles_guard before update on roles for each row execute function app.guard_role();
 --> statement-breakpoint
 
+-- An invitation changes in two ways: it is withdrawn, or sent again by somebody who then answers for it.
+create function app.guard_invitation() returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if old.accepted_at is not null or old.revoked_at is not null then perform app.fail('invitation_invalid'); end if;
+  if new.invited_by is distinct from old.invited_by and new.invited_by is distinct from app.user_id() then perform app.fail('invitation_invalid'); end if;
+  return new;
+end $$;
+--> statement-breakpoint
+create trigger invitations_guard before update on invitations for each row execute function app.guard_invitation();
+--> statement-breakpoint
+
 -- Creates an organisation with its owner role and makes the current user the owner.
 create function app.create_organisation(org_name text, org_name_en text) returns uuid
 language plpgsql security definer set search_path = ''
@@ -141,14 +160,13 @@ begin
   if inv.invited_by is not null then
     perform set_config('app.org_id', inv.org_id::text, true), set_config('app.user_id', inv.invited_by::text, true);
     allowed := app.can('members.manage') and app.covers_role(inv.role_id);
-    if existing.id is not null then allowed := allowed and app.covers_role(existing.role_id); end if;
     perform set_config('app.user_id', me.id::text, true);
     if not allowed then perform app.fail('invitation_invalid'); end if;
   end if;
 
-  if existing.status = 'active' then perform app.fail('already_member'); end if;
-  insert into public.members (org_id, user_id, role_id) values (inv.org_id, me.id, inv.role_id)
-  on conflict (org_id, user_id) do update set role_id = excluded.role_id, status = 'active', updated_at = now();
+  -- Whoever was disabled comes back through the members list, never through an old link.
+  if existing.id is not null then perform app.fail(case when existing.status = 'active' then 'already_member' else 'account_disabled' end); end if;
+  insert into public.members (org_id, user_id, role_id) values (inv.org_id, me.id, inv.role_id);
   update public.invitations set accepted_at = now() where id = inv.id;
   return inv.org_id;
 end $$;
@@ -188,19 +206,25 @@ begin
     or inv.total_base <> round(inv.taxable_total * to_base) + inv.tax_total_base
   then perform app.fail('totals_mismatch'); end if;
 
-  -- Every group of lines has one tax row, its share of the discount is right to the unit, and its VAT is
-  -- the rounded product of taxable amount and rate.
+  -- Every group of lines has one tax row with its share of the discount, and its VAT is the rounded product of
+  -- taxable amount and rate.
   select count(*) into bad
-  from (select l.tax_category, l.tax_rate, coalesce(l.tax_reason_code, '') as reason_code, sum(l.net) as net
-        from public.invoice_lines l where l.invoice_id = inv.id group by 1, 2, 3) g
+  from (
+    -- The discount by largest remainder, a tie to the group that comes first: allocate() in calculate.ts.
+    select p.*, p.part + case when row_number() over (order by p.rest desc, p.first_line) <= inv.discount_total - sum(p.part) over () then 1 else 0 end as discount
+    from (select n.*, coalesce(div(inv.discount_total * n.net, nullif(inv.subtotal, 0)), 0) as part, coalesce(mod(inv.discount_total * n.net, nullif(inv.subtotal, 0)), 0) as rest
+          from (select l.tax_category, l.tax_rate, coalesce(l.tax_reason_code, '') as reason_code, sum(l.net) as net, min(l.position) as first_line
+                from public.invoice_lines l where l.invoice_id = inv.id group by 1, 2, 3) n) p
+  ) g
   full join (select * from public.invoice_taxes x where x.invoice_id = inv.id) t
     on t.category = g.tax_category and t.rate = g.tax_rate and t.reason_code = g.reason_code
   where g.net is null or t.taxable is null
-    or abs(t.taxable - (g.net - inv.discount_total * g.net / nullif(inv.subtotal, 0))) >= 1
+    or t.taxable <> g.net - g.discount
     or t.tax <> round(t.taxable * t.rate / 100)
-    or t.taxable_base <> round(t.taxable * to_base)
+    or abs(t.taxable_base - t.taxable * to_base) >= 2
     or t.tax_base <> round(t.tax * to_base);
   if bad > 0 or (select sum(t.taxable) <> inv.taxable_total or sum(t.tax) <> inv.tax_total or sum(t.tax_base) <> inv.tax_total_base
+                 or sum(t.taxable_base) <> inv.total_base - inv.tax_total_base
                  from public.invoice_taxes t where t.invoice_id = inv.id)
   then perform app.fail('totals_mismatch'); end if;
 end $$;
@@ -209,6 +233,34 @@ end $$;
 -- src/modules/invoicing/guards.sql
 -- Row locks are FOR NO KEY UPDATE: strong enough to serialise, and compatible with the lock a foreign
 -- key check takes, so two credit notes for one invoice wait for each other instead of deadlocking.
+
+-- True when a credit note takes exactly what earlier ones left of its invoice, group by group. Such a note may differ
+-- from the usual rounding by a unit, because it has to end at zero: see credit.ts. Its lines still have to add up.
+create function app.closes_invoice(note public.invoices) returns boolean language sql stable security definer set search_path = ''
+as $$
+  select not exists (
+    select 1
+    from (select o.category, o.rate, o.reason_code,
+            o.taxable - coalesce(sum(x.taxable), 0) as taxable, o.tax - coalesce(sum(x.tax), 0) as tax,
+            o.taxable_base - coalesce(sum(x.taxable_base), 0) as taxable_base, o.tax_base - coalesce(sum(x.tax_base), 0) as tax_base
+          from public.invoice_taxes o
+          left join (public.invoice_taxes x join public.invoices n on n.id = x.invoice_id and n.status = 'issued' and n.original_invoice_id = note.original_invoice_id)
+            on x.category = o.category and x.rate = o.rate and x.reason_code = o.reason_code
+          where o.invoice_id = note.original_invoice_id
+          group by o.category, o.rate, o.reason_code, o.taxable, o.tax, o.taxable_base, o.tax_base) rest
+    full join (select * from public.invoice_taxes t where t.invoice_id = note.id) mine
+      on mine.category = rest.category and mine.rate = rest.rate and mine.reason_code = rest.reason_code
+    where coalesce(mine.taxable, 0) <> coalesce(rest.taxable, 0) or coalesce(mine.tax, 0) <> coalesce(rest.tax, 0)
+      or coalesce(mine.taxable_base, 0) <> coalesce(rest.taxable_base, 0) or coalesce(mine.tax_base, 0) <> coalesce(rest.tax_base, 0)
+  )
+  and (select count(*) > 0 and sum(l.net) = note.subtotal and bool_and(l.net = round(l.quantity * l.unit_price * power(10::numeric, app.currency_exponent(note.currency))) - l.discount_amount)
+       from public.invoice_lines l where l.invoice_id = note.id)
+  and (select sum(t.taxable) = note.taxable_total and sum(t.tax) = note.tax_total and sum(t.tax_base) = note.tax_total_base
+         and sum(t.taxable_base) + sum(t.tax_base) = note.total_base
+       from public.invoice_taxes t where t.invoice_id = note.id)
+  and note.subtotal - note.discount_total = note.taxable_total and note.taxable_total + note.tax_total = note.total
+$$;
+--> statement-breakpoint
 
 -- Life of an invoice or credit note: inserted as a draft, issued once, then frozen.
 create function app.guard_invoice() returns trigger language plpgsql security definer set search_path = ''
@@ -231,7 +283,7 @@ begin
     or new.issue_date is not null or new.issued_by is not null then perform app.fail('invoice_locked_field'); end if;
 
   if new.status = 'draft' then
-    if new.issued_at is not null or new.seller is not null or new.qr is not null then perform app.fail('invoice_locked_field'); end if;
+    if new.issued_at is not null or new.seller is not null or new.bank is not null or new.qr is not null then perform app.fail('invoice_locked_field'); end if;
     return new;
   end if;
   if tg_op = 'INSERT' then perform app.fail('invoice_must_start_as_draft'); end if;
@@ -254,11 +306,12 @@ begin
   if coalesce(new.buyer ->> 'name', '') = ''
     or (new.tax_type = 'standard' and (coalesce(new.buyer ->> 'street', '') = '' or coalesce(new.buyer ->> 'city', '') = ''))
   then perform app.fail('buyer_incomplete'); end if;
-  perform app.check_invoice_totals(new);
-
-  if new.kind = 'credit_note' then
+  if new.kind = 'invoice' then
+    perform app.check_invoice_totals(new);
+  else
     -- Locks the invoice, so credit notes and payments for it are settled one at a time.
     select * into original from public.invoices i where i.org_id = new.org_id and i.id = new.original_invoice_id for no key update;
+    if not coalesce(app.closes_invoice(new), false) then perform app.check_invoice_totals(new); end if;
     if original.kind <> 'invoice' or original.status <> 'issued' or original.currency <> new.currency
       or original.customer_id <> new.customer_id or original.exchange_rate <> new.exchange_rate then perform app.fail('credit_invalid'); end if;
     if coalesce(new.credit_reason, '') = '' then perform app.fail('credit_reason_missing'); end if;
@@ -347,6 +400,24 @@ begin
 end $$;
 --> statement-breakpoint
 create trigger payments_guard before insert or update or delete on payments for each row execute function app.guard_payment();
+--> statement-breakpoint
+
+-- What a gateway received is a fact. The app may only note that somebody dealt with it.
+revoke update, delete on gateway_receipts from app_user;
+--> statement-breakpoint
+grant update (handled_at, handled_by) on gateway_receipts to app_user;
+--> statement-breakpoint
+
+-- Amounts in the books are in this currency. It stays once there are issued documents.
+create function app.guard_base_currency() returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.invoices i where i.org_id = new.id and i.status = 'issued') then perform app.fail('base_currency_locked'); end if;
+  return new;
+end $$;
+--> statement-breakpoint
+create trigger organisations_base_currency before update of base_currency on organisations for each row
+  when (new.base_currency <> old.base_currency) execute function app.guard_base_currency();
 --> statement-breakpoint
 
 -- src/modules/quotations/guards.sql

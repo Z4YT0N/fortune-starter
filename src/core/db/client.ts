@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { drizzle, type NodePgDatabase, type NodePgTransaction } from 'drizzle-orm/node-postgres';
 import type { ExtractTablesWithRelations } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
@@ -39,17 +40,29 @@ export type DbIdentity = {
 };
 
 /**
+ * True while a transaction is open. Asking the pool for a second connection meanwhile can stop the whole app:
+ * enough requests at once would each hold one connection and wait for another. So it is an error at once, not
+ * only under load.
+ */
+const open = new AsyncLocalStorage<true>();
+export function assertNoOpenTransaction(what: string) {
+  if (open.getStore()) throw new Error(`${what} inside a transaction would take a second database connection. Use the given \`tx\`, or do it before or after.`);
+}
+
+/**
  * Runs `work` in one transaction that carries the identity row-level security relies on. Use only `tx`
  * inside. The settings are local to the transaction, so a pooled connection never keeps them.
  */
 export function withContext<T>(identity: DbIdentity, work: (tx: Tx) => Promise<T>): Promise<T> {
-  return rawDb().transaction(async (tx) => {
+  assertNoOpenTransaction('withContext');
+  const transaction = async (tx: Pick<Tx, 'execute'>) => {
     await tx.execute(sql`select
       set_config('app.user_id', ${identity.userId ?? ''}, true),
       set_config('app.org_id', ${identity.orgId ?? ''}, true),
       set_config('app.system', ${identity.system ? 'on' : ''}, true)`);
     return work(tx as unknown as Tx);
-  });
+  };
+  return rawDb().transaction((tx) => open.run(true, () => transaction(tx)));
 }
 
 /** Stops the server when it is connected as a role that row-level security does not apply to. */

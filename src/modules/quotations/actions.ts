@@ -5,9 +5,11 @@ import { defineAction } from '@/core/context/define-action';
 import { AppError } from '@/core/errors';
 import { enqueue } from '@/core/jobs/jobs';
 import { notifyHolders } from '@/core/notifications/notify';
-import { writeSettings } from '@/core/settings/settings';
+import { changeSettings } from '@/core/settings/settings';
 import { formatAmount } from '@/lib/money';
-import { id, optionalText, z } from '@/lib/validation';
+import { decimal, id, optionalText, z } from '@/lib/validation';
+import { contactOf } from '../customers/queries';
+import { invoiceById } from '../invoicing/service';
 import { NEXT_STEPS, quotationInput } from './input';
 import { emailQuotation } from './jobs';
 import { quotations } from './schema';
@@ -52,17 +54,20 @@ export const setQuotationStatus = defineAction(
   }
 );
 
-export const convertQuotation = defineAction({ permission: 'quotations.convert', input: byId }, async ({ ctx, tx, input, audit }) => {
-  const invoiceId = await convert(tx, ctx, input.id);
+const conversion = z.object({ id: id(), exchangeRate: decimal({ scale: 8, positive: true, max: 1_000_000 }).optional() });
+
+export const convertQuotation = defineAction({ permission: 'quotations.convert', input: conversion }, async ({ ctx, tx, input, audit }) => {
+  const invoiceId = await convert(tx, ctx, input.id, input.exchangeRate);
   const quotation = (await quotationById(tx, input.id))!;
   await audit({ action: 'quotation.converted', entity: { type: 'quotation', id: quotation.id, label: quotation.number } });
-  return { id: invoiceId };
+  const invoice = (await invoiceById(tx, invoiceId))!;
+  return { id: invoiceId, changed: invoice.total !== quotation.total };
 });
 
 export const mailQuotation = defineAction({ permission: 'quotations.write', input: byId }, async ({ ctx, tx, input, audit }) => {
   const quotation = await quotationById(tx, input.id);
   if (!quotation) throw new AppError('not_found');
-  if (!quotation.buyer.email) throw new AppError('customer_no_email');
+  if (!(await contactOf(tx, quotation)).email) throw new AppError('customer_no_email');
   await enqueue(tx, emailQuotation, { quotationId: quotation.id }, { orgId: ctx.org.id });
   if (quotation.status === 'draft') await tx.update(quotations).set({ status: 'sent' }).where(eq(quotations.id, quotation.id));
   await audit({ action: 'quotation.sent', entity: { type: 'quotation', id: quotation.id, label: quotation.number } });
@@ -77,7 +82,6 @@ export const deleteQuotation = defineAction({ permission: 'quotations.write', in
 export const saveQuotationSettings = defineAction(
   { permission: 'settings.manage', input: z.object({ validityDays: z.number().int().min(1).max(365), terms: optionalText(4000) }) },
   async ({ ctx, tx, input, audit }) => {
-    await writeSettings(tx, ctx.org.id, quotationSettings, { ...input, terms: input.terms ?? '' });
-    await audit({ action: 'settings.updated', entity: { type: 'settings', label: 'quotations' } });
+    await changeSettings(tx, ctx.org.id, quotationSettings, { ...input, terms: input.terms ?? '' }, audit);
   }
 );

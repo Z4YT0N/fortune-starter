@@ -39,6 +39,16 @@ describe('a quotation', () => {
     expect((await as(co, (tx) => quotationById(tx, id)))!.convertedInvoiceId).toBeNull();
   });
 
+  it('in another currency needs the rate of the day when it becomes an invoice', async () => {
+    const id = await quote({ currency: 'USD' });
+    await as(co, (tx) => tx.update(quotations).set({ status: 'accepted' }).where(eq(quotations.id, id)));
+    const convert = (rate?: string) => as(co, (tx) => convertQuotation(tx, co.ctx, id, rate));
+    await expect(convert()).rejects.toMatchObject({ code: 'exchange_rate_missing' });
+    const invoiceId = await convert('3.75');
+    const [made] = await as(co, (tx) => tx.select().from(invoices).where(eq(invoices.id, invoiceId)));
+    expect(made).toMatchObject({ currency: 'USD', total: 23000, totalBase: 86250 });
+  });
+
   it('gets numbers in the format of the settings, and nobody can set the count', async () => {
     const shop = await company();
     await as(shop, (tx) => saveNumberFormat(tx, shop.orgId, { kind: 'quotation', prefix: 'FT-', withYear: false, padding: 3 }));

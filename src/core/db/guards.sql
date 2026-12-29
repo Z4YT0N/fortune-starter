@@ -10,7 +10,14 @@ revoke insert, update, delete on document_counters from app_user;
 --> statement-breakpoint
 grant insert (org_id, kind, prefix, with_year, padding), update (prefix, with_year, padding) on document_counters to app_user;
 --> statement-breakpoint
-revoke insert, delete on members from app_user;
+revoke insert, update, delete on members from app_user;
+--> statement-breakpoint
+-- Who a membership belongs to never changes.
+grant update (role_id, status, updated_at) on members to app_user;
+--> statement-breakpoint
+revoke update, delete on invitations from app_user;
+--> statement-breakpoint
+grant update (token_hash, invited_by, expires_at, revoked_at) on invitations to app_user;
 --> statement-breakpoint
 
 -- Audit log: append only, for everyone.
@@ -83,6 +90,18 @@ as $$ begin if new.is_owner <> old.is_owner or new.org_id <> old.org_id then per
 create trigger roles_guard before update on roles for each row execute function app.guard_role();
 --> statement-breakpoint
 
+-- An invitation changes in two ways: it is withdrawn, or sent again by somebody who then answers for it.
+create function app.guard_invitation() returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if old.accepted_at is not null or old.revoked_at is not null then perform app.fail('invitation_invalid'); end if;
+  if new.invited_by is distinct from old.invited_by and new.invited_by is distinct from app.user_id() then perform app.fail('invitation_invalid'); end if;
+  return new;
+end $$;
+--> statement-breakpoint
+create trigger invitations_guard before update on invitations for each row execute function app.guard_invitation();
+--> statement-breakpoint
+
 -- Creates an organisation with its owner role and makes the current user the owner.
 create function app.create_organisation(org_name text, org_name_en text) returns uuid
 language plpgsql security definer set search_path = ''
@@ -140,14 +159,13 @@ begin
   if inv.invited_by is not null then
     perform set_config('app.org_id', inv.org_id::text, true), set_config('app.user_id', inv.invited_by::text, true);
     allowed := app.can('members.manage') and app.covers_role(inv.role_id);
-    if existing.id is not null then allowed := allowed and app.covers_role(existing.role_id); end if;
     perform set_config('app.user_id', me.id::text, true);
     if not allowed then perform app.fail('invitation_invalid'); end if;
   end if;
 
-  if existing.status = 'active' then perform app.fail('already_member'); end if;
-  insert into public.members (org_id, user_id, role_id) values (inv.org_id, me.id, inv.role_id)
-  on conflict (org_id, user_id) do update set role_id = excluded.role_id, status = 'active', updated_at = now();
+  -- Whoever was disabled comes back through the members list, never through an old link.
+  if existing.id is not null then perform app.fail(case when existing.status = 'active' then 'already_member' else 'account_disabled' end); end if;
+  insert into public.members (org_id, user_id, role_id) values (inv.org_id, me.id, inv.role_id);
   update public.invitations set accepted_at = now() where id = inv.id;
   return inv.org_id;
 end $$;

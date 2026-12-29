@@ -43,6 +43,10 @@ try {
     const { newInvitationToken } = await import('@/core/organisations/invitations');
     const { normalizeEmail } = await import('@/lib/text');
     const { token, tokenHash, expiresAt } = newInvitationToken();
+    await owner.query('update invitations set revoked_at = now() where org_id = $1 and email = $2 and accepted_at is null and revoked_at is null', [
+      rows[0].org,
+      normalizeEmail(email)
+    ]);
     await owner.query('insert into invitations (org_id, email, name, role_id, token_hash, expires_at) values ($1, $2, $3, $4, $5, $6)', [
       rows[0].org,
       normalizeEmail(email),

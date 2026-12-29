@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, char, check, foreignKey, index, pgPolicy, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { boolean, char, check, foreignKey, index, pgPolicy, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { users } from '../auth/schema';
 import { createdAt, id, orgId, updatedAt } from '../db/columns';
 import { appUser, can, isMember, isSelf, isSystem, orgMatches, tenantPolicies } from '../db/rls';
@@ -142,6 +142,10 @@ export const invitations = pgTable(
   },
   (t) => [
     index('invitations_org_idx').on(t.orgId, t.createdAt),
+    // One open invitation for each address: withdrawing it withdraws all there is.
+    uniqueIndex('invitations_one_open')
+      .on(t.orgId, t.email)
+      .where(sql`accepted_at is null and revoked_at is null`),
     foreignKey({ columns: [t.orgId, t.roleId], foreignColumns: [roles.orgId, roles.id] }).onDelete('cascade'),
     ...tenantPolicies('invitations', {
       read: can('members.manage'),

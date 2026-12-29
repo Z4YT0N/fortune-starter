@@ -28,6 +28,8 @@ export interface PaymentGateway {
   name: string;
   createPage(request: PaymentPageRequest): Promise<{ ref: string; url: string }>;
   status(ref: string): Promise<PaymentPageStatus>;
+  /** Nobody can pay this page any more. */
+  cancelPage(ref: string): Promise<void>;
 }
 
 /** Null when online payment is switched off. */

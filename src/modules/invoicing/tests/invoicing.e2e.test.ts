@@ -77,6 +77,36 @@ describe('from customer to cash', () => {
     await user.page.keyboard.press('Escape');
   });
 
+  it('takes the rest online, on a page that closes when the amount due changes', async () => {
+    const paymentPage = async () => {
+      await user.press('المزيد');
+      await user.press('رابط الدفع', 'menuitem');
+      const shown = await user.page.waitForFunction(() => document.body.innerText.match(/https?:\/\/\S+\/dev\/pay\/[0-9a-f-]{36}/)?.[0]);
+      return (await shown.jsonValue())!;
+    };
+    const invoice = user.page.url();
+    const old = await paymentPage();
+    await user.open(invoice);
+    await user.press('تسجيل دفعة');
+    await user.page.locator('[role=dialog] input[name=amount]').fill('49.99');
+    await user.page.locator('[role=dialog] button[type=submit]').click();
+    await user.see('600.00');
+
+    const customer = await person(browser);
+    await user.open(invoice);
+    const link = await paymentPage();
+    expect(link).not.toBe(old);
+    await customer.open(old);
+    await customer.see('أُغلقت هذه الصفحة');
+    await customer.open(link);
+    await customer.page.locator('form button').click();
+    await customer.at('/pay/thanks');
+    await customer.close();
+    await user.open(invoice);
+    await user.see('إلكتروني');
+    expect(await user.text()).not.toContain('مدفوعة جزئيًا');
+  });
+
   it('sends an invoice by e-mail with the PDF attached', async () => {
     await user.open('/invoices?q=التجربة');
     await user.page.locator('tbody a').click();

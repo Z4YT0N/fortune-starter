@@ -36,6 +36,8 @@ export default async function setup() {
     if (running?.kill()) await closed;
     await admin(`drop database if exists ${database} with (force)`);
     await stopDatabase();
+    // Test messages must not travel with the release.
+    rmSync(path.join(RELEASE, '.data'), { recursive: true, force: true });
   };
   try {
     server = await startServer(owner, database);

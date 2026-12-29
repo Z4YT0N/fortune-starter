@@ -16,6 +16,8 @@ export const files = pgTable(
     orgId: orgId().references(() => organisations.id),
     scope: text('scope').notNull(),
     entityId: uuid('entity_id').notNull(),
+    /** What the store called this content when it was checked. Another version of it is not served. */
+    storageVersion: text('storage_version'),
     storageKey: text('storage_key').notNull().unique(),
     name: text('name').notNull(),
     mimeType: text('mime_type').notNull(),

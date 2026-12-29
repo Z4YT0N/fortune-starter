@@ -17,7 +17,7 @@ export function s3Storage(): FileStorage {
   });
   const address = (key: string) => `${S3_ENDPOINT!.replace(/\/$/, '')}/${S3_BUCKET}/${key}`;
   const request = async (key: string, init: RequestInit) => {
-    const response = await client.fetch(address(key), init);
+    const response = await client.fetch(address(key), { ...init, signal: AbortSignal.timeout(30_000) });
     if (!response.ok && response.status !== 404) throw new Error(`Storage answered ${response.status} to ${init.method}`);
     return response;
   };
@@ -39,7 +39,7 @@ export function s3Storage(): FileStorage {
     async read(key) {
       const response = await request(key, { method: 'GET' });
       if (response.status === 404 || !response.body) return null;
-      return { body: response.body, size: Number(response.headers.get('content-length')) };
+      return { body: response.body, size: Number(response.headers.get('content-length')), version: response.headers.get('etag') };
     },
     async delete(key) {
       await request(key, { method: 'DELETE' });

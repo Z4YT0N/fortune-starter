@@ -12,7 +12,7 @@ export const GET = definePublicRoute({ because: 'the link is signed by us, names
   const target = openShareLink(params.token);
   if (!target) throw new AppError('not_found');
   const document = await withContext({ system: true, orgId: target.orgId }, (tx) =>
-    renderSource(tx, target.orgId, target.type, target.id, { inlineFonts: true })
+    renderSource(tx, target.orgId, target.type, target.id, { inlineFonts: true, shared: true })
   );
   if (!document) throw new AppError('not_found');
   return documentResponse(document, 'pdf', false);

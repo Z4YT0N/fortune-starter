@@ -1,16 +1,18 @@
 import 'server-only';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Context, Organisation } from '@/core/context/context';
 import type { Tx } from '@/core/db/client';
 import type { Party } from '@/core/documents/columns';
 import { priceDocument, ratesUsedBy } from '@/core/documents/pricing';
+import { documentSettings } from '@/core/documents/settings';
 import { isSaudiVatNumber, zatcaQr } from '@/core/documents/zatca-qr';
 import { AppError } from '@/core/errors';
 import { readSettings } from '@/core/settings/settings';
 import { addDays, todayIn } from '@/lib/dates';
 import { currencyExponent, minorToDecimal } from '@/lib/money';
 import { customerById, partyOf, type Customer } from '../customers/queries';
+import { isRemainder, remainderOf } from './credit';
 import { einvoicing } from './einvoicing';
 import type { invoiceInput } from './input';
 import { invoiceLines, invoices, invoiceTaxes } from './schema';
@@ -54,6 +56,9 @@ export async function saveDraft(
     ? { customerId: original.customerId, currency: original.currency, exchangeRate: original.exchangeRate }
     : { customerId: values.customerId, currency: values.currency, exchangeRate: values.currency === ctx.org.baseCurrency ? '1' : values.exchangeRate };
 
+  if (fixed.currency !== ctx.org.baseCurrency && Number(fixed.exchangeRate) === 1)
+    throw new AppError('exchange_rate_missing', {}, { exchangeRate: 'required' });
+
   const customer = await customerById(tx, fixed.customerId);
   if (!customer) throw new AppError('customer_missing', {}, { customerId: 'required' });
   const priced = await priceDocument(
@@ -81,9 +86,17 @@ export async function saveDraft(
 
   let id = options.id;
   let lineIds = options.credit?.lineIds;
+  const rest = original && (await remainderOf(tx, original));
+  if (rest && isRemainder(values, rest.values)) {
+    const { lines, taxes, ...totals } = rest.amounts;
+    Object.assign(content, totals);
+    priced.taxes = taxes;
+    priced.lines = priced.lines.map((line, index) => ({ ...line, ...lines[index] }));
+    lineIds = rest.lineIds;
+  }
   if (id) {
     // Which invoice line each position credits survives an edit as long as the product line does.
-    if (original) lineIds = await originalLineIds(tx, id, values);
+    if (original) lineIds ??= await originalLineIds(tx, id, values);
     await tx.update(invoices).set(content).where(eq(invoices.id, id));
     await tx.delete(invoiceLines).where(eq(invoiceLines.invoiceId, id));
     await tx.delete(invoiceTaxes).where(eq(invoiceTaxes.invoiceId, id));
@@ -111,9 +124,11 @@ async function originalLineIds(tx: Tx, id: string, values: Values) {
  * Issues a draft: gives it a number, a time and a QR code, and freezes it. All of it in the caller's
  * transaction, so a failure leaves the draft as it was and the number unused.
  */
-export async function issueInvoice(tx: Tx, ctx: Pick<Context, 'org' | 'user'>, id: string): Promise<Invoice> {
+export async function issueInvoice(tx: Tx, ctx: Pick<Context, 'org' | 'user'>, id: string, version?: string): Promise<Invoice> {
   const draft = await lockInvoice(tx, id);
   if (draft.status !== 'draft') throw new AppError('invoice_issued');
+  // Somebody changed the draft after this person read it. What is issued cannot be taken back.
+  if (version && draft.updatedAt.toISOString() !== version) throw new AppError('changed_meanwhile');
 
   // The customer's details as they are today: somebody may have completed them since the draft was saved.
   const customer = draft.kind === 'invoice' ? await customerById(tx, draft.customerId) : null;
@@ -127,6 +142,7 @@ export async function issueInvoice(tx: Tx, ctx: Pick<Context, 'org' | 'user'>, i
   const issuedAt = new Date(Number(rows[0].seconds) * 1000);
   const issueDate = todayIn(ctx.org.timezone, issuedAt);
   const settings = await readSettings(tx, ctx.org.id, invoicingSettings);
+  const bank = await readSettings(tx, ctx.org.id, documentSettings);
   const amount = (value: number) => minorToDecimal(value, currencyExponent(draft.currency));
 
   let qr: string | null = null;
@@ -144,6 +160,7 @@ export async function issueInvoice(tx: Tx, ctx: Pick<Context, 'org' | 'user'>, i
       status: 'issued',
       issuedAt,
       seller,
+      bank: { bankName: bank.bankName, accountName: bank.accountName, iban: bank.iban },
       buyer,
       taxType,
       qr,
@@ -194,55 +211,23 @@ export const linesOf = (tx: Tx, invoiceId: string) =>
 export async function draftCreditNote(tx: Tx, ctx: Pick<Context, 'org' | 'user'>, invoiceId: string): Promise<string> {
   const original = await invoiceById(tx, invoiceId);
   if (!original || original.kind !== 'invoice' || original.status !== 'issued') throw new AppError('credit_invalid');
-  const credited = await tx
-    .select({ lineId: invoiceLines.originalLineId, quantity: sql<string>`sum(${invoiceLines.quantity})` })
-    .from(invoiceLines)
-    .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
-    .where(and(eq(invoices.originalInvoiceId, original.id), eq(invoices.status, 'issued'), isNotNull(invoiceLines.originalLineId)))
-    .groupBy(invoiceLines.originalLineId);
-  const done = new Map(credited.map((row) => [row.lineId, row.quantity]));
-
-  const open = (await linesOf(tx, original.id))
-    .map((line) => ({ ...line, quantity: subtract(line.quantity, done.get(line.id) ?? '0') }))
-    .filter((line) => Number(line.quantity) > 0);
-  if (!open.length) throw new AppError('credit_nothing_left');
+  const rest = await remainderOf(tx, original);
+  if (!rest) throw new AppError('credit_nothing_left');
 
   return saveDraft(
     tx,
     ctx,
     {
       ...original,
-      // A fixed discount cannot be split over several credit notes by itself; the first one carries it.
-      discountValue: original.discountType === 'percent' || !done.size ? original.discountValue : '0',
+      ...rest.values,
       supplyDate: null,
       dueDate: null,
       reference: original.number,
       notes: null,
       terms: null,
       creditReasonCode: null,
-      creditReason: null,
-      // Only what a line says: its id and its amounts belong to the original.
-      lines: open.map(({ productId, name, nameEn, description, quantity, unit, unitPrice, discountPercent, taxRateId }) => ({
-        productId,
-        name,
-        nameEn,
-        description,
-        quantity,
-        unit,
-        unitPrice,
-        discountPercent,
-        taxRateId
-      }))
+      creditReason: null
     },
-    { credit: { original, lineIds: open.map((line) => line.id) } }
+    { credit: { original, lineIds: rest.lineIds } }
   );
 }
-
-/** Quantities have at most four decimals. */
-const subtract = (a: string, b: string) => {
-  const units = (value: string) => {
-    const [whole, fraction = ''] = value.split('.');
-    return BigInt(whole + fraction.padEnd(4, '0').slice(0, 4));
-  };
-  return minorToDecimal(units(a) - units(b), 4);
-};

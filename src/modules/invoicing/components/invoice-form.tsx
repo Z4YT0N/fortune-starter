@@ -82,7 +82,13 @@ export function InvoiceForm({ id, version, values, customer, corrects, taxRates,
           {!corrects && (
             <>
               <form.AppField name='reference'>{(field) => <field.TextField label={docs('reference')} placeholder={docs('referenceHint')} />}</form.AppField>
-              <form.AppField name='currency'>{(field) => <field.SelectField label={docs('currency')} options={currencies} />}</form.AppField>
+              <form.AppField
+                name='currency'
+                // No rate is assumed: whoever chooses another currency has to enter it.
+                listeners={{ onChange: ({ value }) => form.setFieldValue('exchangeRate', value === baseCurrency ? '1' : '') }}
+              >
+                {(field) => <field.SelectField label={docs('currency')} options={currencies} />}
+              </form.AppField>
               <form.Subscribe selector={(state) => state.values.currency}>
                 {(currency) =>
                   currency !== baseCurrency && (
