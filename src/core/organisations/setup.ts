@@ -31,7 +31,8 @@ export async function createOrganisation(tx: Tx, input: { name: string; nameEn?:
       .insert(roles)
       .values({ orgId, ...role })
       .returning({ id: roles.id });
-    await tx.insert(rolePermissions).values(permissions.map((permission) => ({ orgId, roleId: id, permission })));
+    // A project without the ready modules has roles that start empty.
+    if (permissions.length) await tx.insert(rolePermissions).values(permissions.map((permission) => ({ orgId, roleId: id, permission })));
   }
   await createDefaultTaxRates(tx, orgId);
   for (const { setup } of moduleServers) await setup?.(tx, orgId);

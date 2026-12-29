@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
@@ -29,6 +29,24 @@ export default async function setup() {
     await client.query(sql).finally(() => client.end());
   };
   await admin(`create database ${database}`);
+  let server: ChildProcess | undefined;
+  const stop = async () => {
+    const running = server?.exitCode === null ? server : undefined;
+    const closed = new Promise((resolve) => running?.once('exit', resolve));
+    if (running?.kill()) await closed;
+    await admin(`drop database if exists ${database} with (force)`);
+    await stopDatabase();
+  };
+  try {
+    server = await startServer(owner, database);
+    return stop;
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+async function startServer(owner: string, database: string) {
   const ownerUrl = new URL(owner);
   ownerUrl.pathname = `/${database}`;
   const appUrl = new URL(ownerUrl);
@@ -57,30 +75,25 @@ export default async function setup() {
     JOBS: 'inline',
     LOG_LEVEL: 'warn'
   };
-  execFileSync(process.execPath, ['tools/migrate.mjs'], { cwd: RELEASE, env, stdio: 'pipe' });
-  execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', '--tsconfig', 'tsconfig.scripts.json', 'scripts/seed.ts'], {
-    env: { ...env, NODE_ENV: 'test', SEED_PASSWORD: PASSWORD },
-    stdio: 'pipe'
+  const run = (args: string[], options: { cwd?: string; env: NodeJS.ProcessEnv }) =>
+    execFileSync(process.execPath, args, { stdio: ['ignore', 'ignore', 'inherit'], ...options });
+  run(['tools/migrate.mjs'], { cwd: RELEASE, env });
+  run(['node_modules/tsx/dist/cli.mjs', '--tsconfig', 'tsconfig.scripts.json', 'scripts/seed.ts'], {
+    env: { ...env, NODE_ENV: 'test', SEED_PASSWORD: PASSWORD }
   });
 
   const log = createWriteStream(path.join(data, 'server.log'));
   const server = spawn(process.execPath, ['server.js'], { cwd: RELEASE, env, stdio: ['ignore', 'pipe', 'pipe'] });
   server.stdout.pipe(log);
   server.stderr.pipe(log);
-  const stop = async () => {
-    const closed = new Promise((resolve) => server.once('exit', resolve));
-    if (server.exitCode === null && server.kill()) await closed;
-    await admin(`drop database if exists ${database} with (force)`);
-    await stopDatabase();
-  };
   for (let attempt = 0; ; attempt++) {
     const healthy = await fetch(`${APP_URL}/api/health`).then(
       (response) => response.ok,
       () => false
     );
-    if (healthy) return stop;
+    if (healthy) return server;
     if (attempt > 60 || server.exitCode !== null) {
-      await stop();
+      server.kill();
       throw new Error(`The server did not start. See ${path.join(data, 'server.log')}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 500));

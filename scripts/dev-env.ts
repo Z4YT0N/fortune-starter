@@ -9,6 +9,8 @@ const secret = (bytes: number) => randomBytes(bytes).toString('base64url');
 export function loadEnv(options: { create?: boolean } = {}) {
   const file = path.join(root, '.env');
   if (!existsSync(file)) {
+    // Tests and servers give the values directly.
+    if (process.env.DATABASE_URL && process.env.DATABASE_MIGRATION_URL) return;
     if (!options.create) {
       console.error('There is no .env file. Run `pnpm dev` once, or copy .env.example to .env.');
       process.exit(1);

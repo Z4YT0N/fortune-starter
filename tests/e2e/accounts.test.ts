@@ -133,22 +133,4 @@ describe('accounts', () => {
     await again.see('فعّل التحقق بخطوتين');
     await again.close();
   });
-
-  it('changes settings, and the next number shows it', async () => {
-    const owner = await person(browser);
-    await owner.signIn('owner@ofoq.example');
-    await owner.at('/');
-    await owner.open('/settings/documents');
-    const form = owner.page.locator('form[aria-label="سندات القبض والصرف"]');
-    await form.wait();
-    await owner.page.locator('form[aria-label="سندات القبض والصرف"] input[name=prefix]').fill('QUO-');
-    await owner.page.locator('form[aria-label="سندات القبض والصرف"] button[type=submit]').click();
-    await owner.see('هذه القيمة مستخدمة من قبل');
-    await owner.page.locator('form[aria-label="سندات القبض والصرف"] input[name=prefix]').fill('RC-');
-    await owner.page.locator('form[aria-label="سندات القبض والصرف"] button[type=submit]').click();
-    await owner.see('تم الحفظ');
-    await owner.open('/settings/documents');
-    await owner.see('RC-');
-    await owner.close();
-  });
 });

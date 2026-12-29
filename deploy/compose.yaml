@@ -1,0 +1,43 @@
+# One server: the app and its database, reachable only from this machine. nginx in front adds https.
+# deploy.sh runs this file; see docs/guides/deploy-vps.md.
+services:
+  db:
+    image: postgres:18-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in deploy/.env}
+      POSTGRES_DB: ${DATABASE:?set it in deploy/.env}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+    volumes:
+      - db:/var/lib/postgresql
+    ports:
+      # For backups and maintenance on this machine. Never without 127.0.0.1: Docker opens ports past ufw.
+      - 127.0.0.1:${DB_PORT:-5432}:5432
+    healthcheck:
+      test: pg_isready -U postgres -d "$$POSTGRES_DB"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    image: ${IMAGE:?}:${TAG:?}
+    restart: unless-stopped
+    env_file: app.env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - files:/data
+    ports:
+      - 127.0.0.1:${APP_PORT:-3000}:3000
+    # A memory leak or a large PDF must not take the database down with it.
+    mem_limit: ${APP_MEMORY:-1500m}
+    logging:
+      options:
+        max-size: 20m
+        max-file: "5"
+
+volumes:
+  db:
+  files:

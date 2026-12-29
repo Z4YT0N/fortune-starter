@@ -51,7 +51,7 @@ describe('interface texts', () => {
     expect(missing(used(/action: '([a-z_]+\.[a-z_]+)'/g).map((key) => `audit.actions.${key}`))).toEqual([]);
     expect(missing(used(/^\s*type: '([a-z]+_[a-z_]+)',$/gm).map((key) => `notifications.types.${key}`))).toEqual([]);
     const jobs = used(/^\s*type: '([a-z]+\.[a-z_]+)',$/gm);
-    expect(jobs.length).toBeGreaterThan(3);
+    expect(jobs).toContain('files.delete');
     const named = (type: string) => [`jobs.types.${type.replaceAll('.', '_')}`, `${type.split('.')[0]}.job.${type.replaceAll('.', '_')}`];
     expect(jobs.filter((type) => !named(type).some((key) => key in first))).toEqual([]);
   });

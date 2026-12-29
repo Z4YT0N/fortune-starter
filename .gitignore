@@ -13,3 +13,7 @@ next-env.d.ts
 .DS_Store
 .vercel
 .data-*.log
+deploy/.env
+deploy/app.env
+deploy/.current
+deploy/cookies

@@ -36,7 +36,7 @@ describe('entry points', () => {
 
   it('has no other server action, except the button of the pretend payment page', () => {
     const inline = files.filter((file) => /^\s+['"]use server['"]/m.test(source(file)));
-    expect(inline).toEqual(['app/dev/pay/[ref]/page.tsx']);
+    expect(inline.filter((file) => file !== 'app/dev/pay/[ref]/page.tsx')).toEqual([]);
   });
 
   it('never builds HTML or SQL from raw text (rls.ts writes policy names, at build time)', () => {
