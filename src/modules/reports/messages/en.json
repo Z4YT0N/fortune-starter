@@ -1,1 +1,44 @@
-{ "nav": "x" }
+{
+  "nav": "Reports",
+  "title": "Reports",
+  "names": { "sales": "Sales by month", "vat": "VAT summary", "aging": "Receivables by age", "customers": "Top customers", "products": "Top products and services" },
+  "notes": { "aging": "As of today", "products": "Before document discounts" },
+  "presets": {
+    "this_month": "This month",
+    "last_month": "Last month",
+    "this_quarter": "This quarter",
+    "last_quarter": "Last quarter",
+    "this_year": "This year",
+    "last_12_months": "Last 12 months",
+    "custom": "Custom period"
+  },
+  "period": "Period",
+  "from": "From",
+  "to": "To",
+  "total": "Total",
+  "empty": "Nothing in this period",
+  "overview": "Sales in the last 12 months, before VAT",
+  "columns": {
+    "month": "Month",
+    "documents": "Invoices",
+    "sales": "Sales",
+    "credits": "Credit notes",
+    "net": "Net before VAT",
+    "tax": "VAT",
+    "category": "Category",
+    "rate": "Rate",
+    "salesTax": "VAT on sales",
+    "creditsTax": "VAT credited",
+    "customer": "Customer",
+    "current": "Not due yet",
+    "d30": "1 to 30 days",
+    "d60": "31 to 60 days",
+    "older": "Over 60 days",
+    "owed": "Total owed",
+    "product": "Product or service",
+    "quantity": "Quantity",
+    "unit": "Unit",
+    "lines": "Line value"
+  },
+  "categories": { "S": "Standard rated", "Z": "Zero rated", "E": "Exempt", "O": "Out of scope" }
+}
