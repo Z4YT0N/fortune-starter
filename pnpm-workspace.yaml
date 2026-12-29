@@ -3,8 +3,12 @@
 minimumReleaseAge: 10080
 strictDepBuilds: true
 allowBuilds:
+  # These ship their binaries as separate packages; the scripts only repeat or rebuild them.
+  '@parcel/watcher': false
+  '@swc/core': false
   esbuild: false
   sharp: false
+  # Restores the symbolic links of the Postgres libraries, which npm packages cannot carry.
   '@embedded-postgres/darwin-arm64': true
   '@embedded-postgres/darwin-x64': true
   '@embedded-postgres/linux-arm64': true

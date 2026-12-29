@@ -1,25 +1,12 @@
 import 'server-only';
-import { existsSync } from 'node:fs';
 import puppeteer, { type Browser } from 'puppeteer-core';
 import { env } from '@/config/env';
 import { log } from '../log';
-
-const PLACES = [
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-  '/usr/bin/google-chrome-stable',
-  '/usr/bin/google-chrome',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
-];
+import { browserPath } from './browser-path';
 
 async function launch(): Promise<Browser> {
-  const found = env().CHROME_PATH ?? PLACES.find((place) => existsSync(/* turbopackIgnore: true */ place));
-  if (!found) throw new Error('No Chrome, Chromium or Edge was found for PDF files. Install Chromium or set CHROME_PATH.');
   return puppeteer.launch({
-    executablePath: found,
+    executablePath: browserPath(env().CHROME_PATH),
     headless: true,
     // Containers have a small /dev/shm. The sandbox needs privileges a container does not have; the page
     // is our own markup, runs no scripts and has no network.

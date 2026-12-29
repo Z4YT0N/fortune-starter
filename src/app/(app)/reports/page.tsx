@@ -31,7 +31,7 @@ export default definePage({ permission: 'reports.read' }, async ({ ctx, search }
         {panel('sales')}
         {panel('vat')}
         {panel('aging')}
-        <div className='grid items-start gap-4 xl:grid-cols-2'>
+        <div className='grid grid-cols-1 items-start gap-4 xl:grid-cols-2'>
           {panel('customers')}
           {panel('products')}
         </div>

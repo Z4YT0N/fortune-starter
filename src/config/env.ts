@@ -69,6 +69,10 @@ const schema = z
       for (const key of ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) need(key, 'STORAGE_DRIVER=s3');
     }
     if (env.JOBS === 'cron') need('CRON_SECRET', 'JOBS=cron');
+    // A relative folder would sit inside the release and disappear with the next one.
+    if (env.NODE_ENV === 'production' && env.STORAGE_DRIVER === 'local' && !/^(\/|[A-Za-z]:[\\/])/.test(env.STORAGE_DIR)) {
+      ctx.addIssue({ code: 'custom', path: ['STORAGE_DIR'], message: 'must be an absolute path in production' });
+    }
     // The local e-mail and payment drivers are for development: one writes messages to disk, the other
     // marks invoices as paid without any money. Production must opt in, for example on a staging server.
     if (env.NODE_ENV === 'production' && !env.ALLOW_LOCAL_DRIVERS) {

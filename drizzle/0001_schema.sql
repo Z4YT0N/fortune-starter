@@ -248,7 +248,7 @@ CREATE TABLE "notifications" (
 	"href" text,
 	"read_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "notifications_internal_href" CHECK (href is null or href ~ '^/[^/\]')
+	CONSTRAINT "notifications_internal_href" CHECK (href is null or href ~ '^/([^/\\]|$)')
 );
 --> statement-breakpoint
 ALTER TABLE "notifications" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

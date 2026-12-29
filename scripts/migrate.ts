@@ -7,7 +7,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import path from 'node:path';
 import pg from 'pg';
 
-export async function runMigrations(ownerUrl: string, appUrl: string, folder = path.resolve(process.cwd(), 'drizzle')) {
+export async function runMigrations(ownerUrl: string, appUrl: string, folder = path.resolve(import.meta.dirname, '../drizzle')) {
   const client = new pg.Client({ connectionString: ownerUrl });
   await client.connect();
   try {

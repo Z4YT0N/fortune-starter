@@ -1,6 +1,6 @@
 {
-  "id": "80ed1e07-5697-449e-a0a6-e8b8b16f196e",
-  "prevId": "1bcd6794-9935-4852-9ce6-557378438a00",
+  "id": "15e98329-b385-4e54-9872-e1472044b190",
+  "prevId": "6dad593b-9e9e-4d77-bebc-b01e6a663efa",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2362,7 +2362,7 @@
       "checkConstraints": {
         "notifications_internal_href": {
           "name": "notifications_internal_href",
-          "value": "href is null or href ~ '^/[^/\\]'"
+          "value": "href is null or href ~ '^/([^/\\\\]|$)'"
         }
       },
       "isRLSEnabled": false

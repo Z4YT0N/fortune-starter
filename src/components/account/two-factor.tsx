@@ -13,6 +13,7 @@ import { Ltr } from '@/components/values';
 import { authClient } from '@/core/auth/client';
 import { toResult } from '@/core/auth/errors';
 import type { ActionResult } from '@/core/context/define-action';
+import { copyText } from '@/lib/clipboard';
 import { submitProps, useActionForm } from '@/lib/form';
 import { toWesternDigits } from '@/lib/text';
 import { z } from '@/lib/validation';
@@ -131,8 +132,7 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
         <Button
           variant='outline'
           onClick={async () => {
-            await navigator.clipboard.writeText(codes.join('\n'));
-            toast.success(t('copied'));
+            if (await copyText(codes.join('\n'))) toast.success(t('copied'));
           }}
         >
           {t('copy')}

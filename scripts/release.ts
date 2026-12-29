@@ -1,0 +1,38 @@
+/**
+ * Runs after `next build`. Turns `.next/standalone` into a folder that runs by itself on a server with
+ * Node and nothing else: static files, migrations, and the two command-line tools as single files.
+ *
+ *   node server.js               the app
+ *   node tools/migrate.mjs       apply migrations and create the app's database login
+ *   node tools/create-admin.mjs  the first owner
+ *
+ * Vercel builds without a standalone folder; then there is nothing to do.
+ */
+import { build } from 'esbuild';
+import { cpSync, existsSync, rmSync } from 'node:fs';
+import path from 'node:path';
+
+const release = '.next/standalone';
+if (existsSync(path.join(release, 'server.js'))) {
+  // File tracing copies a few source files it cannot use.
+  rmSync(path.join(release, 'src'), { recursive: true, force: true });
+  cpSync('public', path.join(release, 'public'), { recursive: true });
+  cpSync('.next/static', path.join(release, '.next/static'), { recursive: true });
+  cpSync('drizzle', path.join(release, 'drizzle'), { recursive: true });
+  await build({
+    entryPoints: { migrate: 'scripts/migrate.ts', 'create-admin': 'scripts/create-admin.ts' },
+    outdir: path.join(release, 'tools'),
+    outExtension: { '.js': '.mjs' },
+    bundle: true,
+    platform: 'node',
+    target: 'node24',
+    format: 'esm',
+    // `server-only` and the message types belong to the Next.js build.
+    alias: { '@': path.resolve('src'), 'server-only': path.resolve('tests/empty.ts') },
+    external: ['pg-native', 'next/*'],
+    // CommonJS packages inside the bundle still call `require`.
+    banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
+    logLevel: 'warning'
+  });
+  console.log(`Release folder: ${release}`);
+}

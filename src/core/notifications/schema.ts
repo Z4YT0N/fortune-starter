@@ -23,7 +23,7 @@ export const notifications = pgTable(
   },
   (t) => [
     index('notifications_user_idx').on(t.orgId, t.userId, t.createdAt.desc()),
-    check('notifications_internal_href', sql`href is null or href ~ '^/[^/\\]'`),
+    check('notifications_internal_href', sql`href is null or href ~ '^/([^/\\\\]|$)'`),
     ...tenantPolicies('notifications', {
       read: sql`${isMember} and (${isSelf} or ${isSystem})`,
       insert: isMember,

@@ -1,0 +1,88 @@
+import { execFileSync, spawn } from 'node:child_process';
+import { createWriteStream, existsSync, mkdirSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import pg from 'pg';
+import { startLocalPostgres } from '../../scripts/local-postgres';
+
+const PORT = 3199;
+export const APP_URL = `http://localhost:${PORT}`;
+export const RELEASE = path.resolve('.next/standalone');
+export const PASSWORD = 'e2e-password-1';
+
+/**
+ * Tests the release folder that `pnpm build` made, the same one a server runs, with its own database and
+ * the demo company in it.
+ */
+export default async function setup() {
+  if (!existsSync(path.join(RELEASE, 'server.js'))) throw new Error('Run `pnpm build` first: these tests use the production build.');
+  const database = `e2e_${process.pid}`;
+  let owner = process.env.TEST_POSTGRES_URL;
+  let stopDatabase = async () => {};
+  if (!owner) {
+    const server = await startLocalPostgres({ dir: '.data/test-postgres', port: 54331, database: 'postgres' });
+    owner = server.ownerUrl;
+    stopDatabase = server.stop;
+  }
+  const admin = async (sql: string) => {
+    const client = new pg.Client({ connectionString: owner });
+    await client.connect();
+    await client.query(sql).finally(() => client.end());
+  };
+  await admin(`create database ${database}`);
+  const ownerUrl = new URL(owner);
+  ownerUrl.pathname = `/${database}`;
+  const appUrl = new URL(ownerUrl);
+  appUrl.username = 'app_e2e';
+  appUrl.password = 'app_e2e';
+
+  const data = path.resolve('.data/e2e');
+  rmSync(data, { recursive: true, force: true });
+  rmSync(path.join(RELEASE, '.data'), { recursive: true, force: true });
+  mkdirSync(data, { recursive: true });
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    NODE_ENV: 'production',
+    APP_URL,
+    PORT: String(PORT),
+    HOSTNAME: '127.0.0.1',
+    AUTH_SECRET: 'only-for-tests-only-for-tests-only-for-tests',
+    DATABASE_URL: appUrl.toString(),
+    DATABASE_MIGRATION_URL: ownerUrl.toString(),
+    ALLOW_LOCAL_DRIVERS: 'true',
+    EMAIL_DRIVER: 'local',
+    WHATSAPP_DRIVER: 'local',
+    PAYMENTS_DRIVER: 'local',
+    STORAGE_DRIVER: 'local',
+    STORAGE_DIR: path.join(data, 'files'),
+    JOBS: 'inline',
+    LOG_LEVEL: 'warn'
+  };
+  execFileSync(process.execPath, ['tools/migrate.mjs'], { cwd: RELEASE, env, stdio: 'pipe' });
+  execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', '--tsconfig', 'tsconfig.scripts.json', 'scripts/seed.ts'], {
+    env: { ...env, NODE_ENV: 'test', SEED_PASSWORD: PASSWORD },
+    stdio: 'pipe'
+  });
+
+  const log = createWriteStream(path.join(data, 'server.log'));
+  const server = spawn(process.execPath, ['server.js'], { cwd: RELEASE, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  server.stdout.pipe(log);
+  server.stderr.pipe(log);
+  const stop = async () => {
+    const closed = new Promise((resolve) => server.once('exit', resolve));
+    if (server.exitCode === null && server.kill()) await closed;
+    await admin(`drop database if exists ${database} with (force)`);
+    await stopDatabase();
+  };
+  for (let attempt = 0; ; attempt++) {
+    const healthy = await fetch(`${APP_URL}/api/health`).then(
+      (response) => response.ok,
+      () => false
+    );
+    if (healthy) return stop;
+    if (attempt > 60 || server.exitCode !== null) {
+      await stop();
+      throw new Error(`The server did not start. See ${path.join(data, 'server.log')}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}

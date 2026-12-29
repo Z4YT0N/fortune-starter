@@ -25,6 +25,7 @@ import { LoadingButton } from '@/components/ui/loading-button';
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { useAction } from '@/hooks/use-action';
+import { copyText } from '@/lib/clipboard';
 import { submitProps, useActionForm } from '@/lib/form';
 import { currencyExponent, minorToDecimal } from '@/lib/money';
 import { text, z } from '@/lib/validation';
@@ -107,14 +108,15 @@ export function DraftActions({ id, kind, amount, can }: { id: string; kind: stri
 
 export function IssuedActions({ id, kind, balance, can, online }: { id: string; kind: string; balance: number; can: Can; online: boolean }) {
   const t = useTranslations('invoicing');
+  const common = useTranslations('common');
   const router = useRouter();
   const send = useAction(sendInvoice, { done: t('sent') });
   const credit = useAction(startCreditNote, { onSuccess: (note) => router.push(`/invoices/${note.id}/edit`) });
   const refresh = useAction(refreshPayments, { done: t('refreshed') });
   const link = useAction(createPaymentLink, {
     onSuccess: async ({ url }) => {
-      await navigator.clipboard.writeText(url).catch(() => {});
-      toast.success(t('linkCopied'), { description: url, duration: 10_000 });
+      const copied = await copyText(url);
+      toast.success(t(copied ? 'linkCopied' : 'paymentLink'), { description: url, duration: 10_000 });
     }
   });
   const busy = send.pending || credit.pending || refresh.pending || link.pending;
@@ -122,7 +124,7 @@ export function IssuedActions({ id, kind, balance, can, online }: { id: string; 
   if (!can.issue && !payable && !can.credit) return null;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<LoadingButton variant='outline' size='icon' loading={busy} disabled={busy} aria-label={t('send')} />}>
+      <DropdownMenuTrigger render={<LoadingButton variant='outline' size='icon' loading={busy} disabled={busy} aria-label={common('more')} />}>
         <IconDotsVertical />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-60'>
