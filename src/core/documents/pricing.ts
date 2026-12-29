@@ -10,7 +10,16 @@ import { taxRates } from './schema';
 type Priced = { lines: ReturnType<typeof rows>; totals: Omit<DocumentTotals, 'lines' | 'taxes'>; taxes: DocumentTotals['taxes'] };
 type Values = Pick<z.output<typeof documentInput>, 'currency' | 'discountType' | 'discountValue' | 'lines'>;
 
-const rows = (values: Values, rates: Map<string, typeof taxRates.$inferSelect>, results: DocumentTotals['lines']) =>
+type Rate = Pick<typeof taxRates.$inferSelect, 'rate' | 'category' | 'reasonCode' | 'reason'>;
+type StoredLine = { taxRateId: string; taxRate: string; taxCategory: Rate['category']; taxReasonCode: string | null; taxReason: string | null };
+
+/** The rates a finished document was made with, whatever the settings say today. */
+export const ratesUsedBy = (lines: StoredLine[]) =>
+  new Map<string, Rate>(
+    lines.map((line) => [line.taxRateId, { rate: line.taxRate, category: line.taxCategory, reasonCode: line.taxReasonCode, reason: line.taxReason }])
+  );
+
+const rows = (values: Values, rates: Map<string, Rate>, results: DocumentTotals['lines']) =>
   values.lines.map((line, index) => {
     const rate = rates.get(line.taxRateId)!;
     return {
@@ -24,8 +33,16 @@ const rows = (values: Values, rates: Map<string, typeof taxRates.$inferSelect>, 
     };
   });
 
-/** Turns typed values into the rows to store. Rates come from the database, amounts from the calculator. */
-export async function priceDocument(tx: Tx, values: Values, base: { currency: string; exchangeRate: string }): Promise<Priced> {
+/**
+ * Turns typed values into the rows to store. Rates come from the database, amounts from the calculator. A
+ * credit note passes `rates` of its invoice, because it returns the VAT that was charged then.
+ */
+export async function priceDocument(
+  tx: Tx,
+  values: Values,
+  base: { currency: string; exchangeRate: string },
+  fixed: Map<string, Rate> = new Map()
+): Promise<Priced> {
   const found = await tx
     .select()
     .from(taxRates)
@@ -35,7 +52,7 @@ export async function priceDocument(tx: Tx, values: Values, base: { currency: st
         values.lines.map((line) => line.taxRateId)
       )
     );
-  const rates = new Map(found.map((rate) => [rate.id, rate]));
+  const rates = new Map<string, Rate>([...found.map((rate) => [rate.id, rate] as const), ...fixed]);
   if (values.lines.some((line) => !rates.has(line.taxRateId))) throw new AppError('tax_rate_missing');
   if (values.discountType === 'amount' && (values.discountValue.split('.')[1] ?? '').length > currencyExponent(values.currency)) {
     throw new AppError('invalid_input', {}, { discountValue: 'decimals' });

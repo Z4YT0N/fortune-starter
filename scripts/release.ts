@@ -9,11 +9,16 @@
  * Vercel builds without a standalone folder; then there is nothing to do.
  */
 import { build } from 'esbuild';
-import { cpSync, existsSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 const release = '.next/standalone';
 if (existsSync(path.join(release, 'server.js'))) {
+  // Next.js copies .env files into this folder. The secrets of the machine that builds must not travel with
+  // the release: a server gets its own from its own environment.
+  for (const name of readdirSync(release)) if (name.startsWith('.env')) rmSync(path.join(release, name));
+  // Messages and payment pages written by the local drivers in an earlier test run.
+  rmSync(path.join(release, '.data'), { recursive: true, force: true });
   // File tracing copies a few source files it cannot use.
   rmSync(path.join(release, 'src'), { recursive: true, force: true });
   cpSync('public', path.join(release, 'public'), { recursive: true });

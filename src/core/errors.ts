@@ -13,6 +13,19 @@ export class AppError extends Error {
   }
 }
 
+/**
+ * Codes the database raises only when our own code is wrong. Nobody can act on them, so they are logged and
+ * shown as an unexpected error.
+ */
+export const PROGRAMMING_ERRORS = new Set([
+  'counter_locked',
+  'invoice_locked_field',
+  'invoice_must_start_as_draft',
+  'issue_time_invalid',
+  'payment_currency',
+  'qr_invalid'
+]);
+
 type PgError = { code?: string; message?: string; constraint?: string; cause?: unknown };
 
 /** Translates errors raised by the database: our own trigger codes and the common constraint failures. */
@@ -22,7 +35,7 @@ export function toAppError(error: unknown): AppError | null {
   if (current instanceof AppError) return current;
   switch (current?.code) {
     case 'P0001':
-      return new AppError(current.message ?? 'unexpected');
+      return PROGRAMMING_ERRORS.has(current.message ?? '') ? null : new AppError(current.message ?? 'unexpected');
     case '42501':
       return new AppError('forbidden');
     case '23505':

@@ -128,6 +128,27 @@ describe('accounts', () => {
     await again.fill('الرمز الاحتياطي', codes[0]);
     await again.press('تأكيد');
     await again.at('/');
+    // The manager may read the log, and finds it there.
+    await again.open('/audit');
+    await again.see('فعّل التحقق بخطوتين');
     await again.close();
+  });
+
+  it('changes settings, and the next number shows it', async () => {
+    const owner = await person(browser);
+    await owner.signIn('owner@ofoq.example');
+    await owner.at('/');
+    await owner.open('/settings/documents');
+    const form = owner.page.locator('form[aria-label="الإشعارات الدائنة"]');
+    await form.wait();
+    await owner.page.locator('form[aria-label="الإشعارات الدائنة"] input[name=prefix]').fill('INV-');
+    await owner.page.locator('form[aria-label="الإشعارات الدائنة"] button[type=submit]').click();
+    await owner.see('هذه القيمة مستخدمة من قبل');
+    await owner.page.locator('form[aria-label="الإشعارات الدائنة"] input[name=prefix]').fill('CR-');
+    await owner.page.locator('form[aria-label="الإشعارات الدائنة"] button[type=submit]').click();
+    await owner.see('تم الحفظ');
+    await owner.open('/settings/documents');
+    await owner.see('CR-');
+    await owner.close();
   });
 });

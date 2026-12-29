@@ -1,0 +1,151 @@
+import { eq, sql } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { withContext } from '@/core/db/client';
+import { newInvitationToken, previewInvitation } from '@/core/organisations/invitations';
+import { members, organisations, rolePermissions, roles } from '@/core/organisations/schema';
+import { limitRate } from '@/core/rate-limit';
+import { as, codeOf, DENIED, expectCode, newMember, newOrg, newRole, newUser, ownerQuery } from './helpers';
+
+type Org = Awaited<ReturnType<typeof newOrg>>;
+let org: Org;
+beforeAll(async () => {
+  org = await newOrg();
+});
+
+const ownerRole = async (orgId: string) => (await ownerQuery<{ id: string }>('select id from roles where org_id = $1 and is_owner', [orgId])).rows[0].id;
+const memberOf = async (userId: string) =>
+  (await ownerQuery<{ id: string; status: string; role_id: string }>('select id, status, role_id from members where user_id = $1', [userId])).rows[0];
+
+async function invite(email: string, roleId: string, by: { userId: string; orgId: string } = org) {
+  const { token, tokenHash, expiresAt } = newInvitationToken();
+  await as(by, (tx) =>
+    tx.execute(sql`insert into invitations (org_id, email, name, role_id, token_hash, invited_by, expires_at)
+      values (${by.orgId}, ${email}, 'ضيف', ${roleId}, ${tokenHash}, ${by.userId}, ${expiresAt.toISOString()})`)
+  );
+  return { token, tokenHash };
+}
+const accept = (userId: string, tokenHash: string) => withContext({ userId }, (tx) => tx.execute(sql`select app.accept_invitation(${tokenHash})`));
+
+describe('invitations', () => {
+  it('make the invited person a member once, even when the link is opened twice at the same moment', async () => {
+    const guest = await newUser();
+    const roleId = await newRole(org.orgId, ['customers.read']);
+    const { token, tokenHash } = await invite(guest.email, roleId);
+    expect(await previewInvitation(token)).toMatchObject({ email: guest.email, has_account: true });
+    const results = await Promise.all([codeOf(accept(guest.userId, tokenHash)), codeOf(accept(guest.userId, tokenHash))]);
+    expect(results.toSorted()).toEqual(['invitation_invalid', 'no error']);
+    expect(await memberOf(guest.userId)).toMatchObject({ status: 'active', role_id: roleId });
+    expect(await previewInvitation(token)).toBeNull();
+  });
+
+  it('are for one address: another account or an unverified one is refused', async () => {
+    const [guest, stranger] = [await newUser(), await newUser()];
+    const { tokenHash } = await invite(guest.email, await newRole(org.orgId, []));
+    await expectCode(accept(stranger.userId, tokenHash), 'invitation_wrong_account');
+    await ownerQuery('update users set email_verified = false where id = $1', [guest.userId]);
+    await expectCode(accept(guest.userId, tokenHash), 'invitation_wrong_account');
+  });
+
+  it('stop working when they are old, withdrawn, or made by somebody who may no longer invite', async () => {
+    const roleId = await newRole(org.orgId, ['customers.read']);
+    const manager = await newMember(org.orgId, ['members.read', 'members.manage', 'customers.read']);
+    const [late, withdrawn, orphan] = [await newUser(), await newUser(), await newUser()];
+    const old = await invite(late.email, roleId);
+    await ownerQuery(`update invitations set expires_at = now() - interval '1 minute' where token_hash = $1`, [old.tokenHash]);
+    await expectCode(accept(late.userId, old.tokenHash), 'invitation_invalid');
+    const gone = await invite(withdrawn.email, roleId);
+    await ownerQuery('update invitations set revoked_at = now() where token_hash = $1', [gone.tokenHash]);
+    await expectCode(accept(withdrawn.userId, gone.tokenHash), 'invitation_invalid');
+    const left = await invite(orphan.email, roleId, manager);
+    await ownerQuery(`update members set status = 'disabled' where user_id = $1`, [manager.userId]);
+    await expectCode(accept(orphan.userId, left.tokenHash), 'invitation_invalid');
+  });
+
+  it('cannot offer a role above the inviter', async () => {
+    const manager = await newMember(org.orgId, ['members.read', 'members.manage', 'customers.read']);
+    await expectCode(invite('x@example.test', await ownerRole(org.orgId), manager), DENIED);
+    await expectCode(invite('x@example.test', await newRole(org.orgId, ['settings.manage']), manager), DENIED);
+    await expectCode(invite('x@example.test', await newRole(org.orgId, ['customers.read']), manager), 'no error');
+  });
+});
+
+describe('roles', () => {
+  it('cannot be used to climb: no granting what you lack, no editing a role above you, no owner role for yourself', async () => {
+    const editor = await newMember(org.orgId, ['members.read', 'members.manage', 'roles.manage', 'customers.read']);
+    const grant = (roleId: string, permission: string) => as(editor, (tx) => tx.insert(rolePermissions).values({ orgId: org.orgId, roleId, permission }));
+    const low = await newRole(org.orgId, []);
+    const high = await newRole(org.orgId, ['settings.manage']);
+    await expectCode(grant(low, 'customers.read'), 'no error');
+    await expectCode(grant(low, 'settings.manage'), DENIED);
+    await expectCode(grant(editor.roleId, 'settings.manage'), DENIED);
+    await expectCode(grant(high, 'customers.read'), DENIED);
+
+    const own = await memberOf(editor.userId);
+    const promote = async (roleId: string) => as(editor, (tx) => tx.update(members).set({ roleId }).where(eq(members.id, own.id)).returning());
+    await expectCode(promote(await ownerRole(org.orgId)), DENIED);
+    await expectCode(promote(high), DENIED);
+    // Taking permissions away from somebody above is refused as well: the rows are out of reach.
+    expect(await as(editor, (tx) => tx.delete(rolePermissions).where(eq(rolePermissions.roleId, high)).returning())).toEqual([]);
+    expect(await as(editor, (tx) => tx.update(roles).set({ name: 'x' }).where(eq(roles.id, high)).returning())).toEqual([]);
+  });
+
+  it('cannot turn an ordinary role into the owner role', async () => {
+    const id = await newRole(org.orgId, []);
+    await expectCode(
+      as(org, (tx) => tx.update(roles).set({ isOwner: true }).where(eq(roles.id, id))),
+      'role_locked'
+    );
+  });
+});
+
+describe('the last owner', () => {
+  it('stays, also when two owners remove each other at the same moment', async () => {
+    const company = await newOrg('شركة مالكين');
+    const role = await ownerRole(company.orgId);
+    const second = await newUser();
+    await ownerQuery('insert into members (org_id, user_id, role_id) values ($1, $2, $3)', [company.orgId, second.userId, role]);
+    const disable = (by: string, target: string) =>
+      as({ userId: by, orgId: company.orgId }, (tx) => tx.update(members).set({ status: 'disabled' }).where(eq(members.userId, target)).returning());
+    const results = await Promise.all([codeOf(disable(company.userId, second.userId)), codeOf(disable(second.userId, company.userId))]);
+    expect(results.filter((code) => code === 'no error').length).toBeLessThanOrEqual(1);
+    const { rows } = await ownerQuery(`select 1 from members where org_id = $1 and status = 'active'`, [company.orgId]);
+    expect(rows).toHaveLength(1);
+  });
+});
+
+describe('signing in', () => {
+  it('needs an active membership or a waiting invitation', async () => {
+    const may = async (userId: string) => (await ownerQuery<{ ok: boolean }>('select app.may_sign_in($1) as ok', [userId])).rows[0].ok;
+    const member = await newMember(org.orgId, []);
+    expect(await may(member.userId)).toBe(true);
+    await ownerQuery(`update members set status = 'disabled' where user_id = $1`, [member.userId]);
+    expect(await may(member.userId)).toBe(false);
+    await invite(member.email, await newRole(org.orgId, []));
+    expect(await may(member.userId)).toBe(true);
+    expect(await may((await newUser()).userId)).toBe(false);
+  });
+});
+
+describe('an organisation', () => {
+  it('is changed only by those who manage settings, and never created or deleted from the app directly', async () => {
+    const member = await newMember(org.orgId, ['customers.read']);
+    expect(await as(member, (tx) => tx.update(organisations).set({ name: 'x' }).returning())).toEqual([]);
+    await expectCode(
+      as(org, (tx) => tx.insert(organisations).values({ name: 'x' })),
+      DENIED
+    );
+    await expectCode(
+      as(org, (tx) => tx.delete(organisations).where(eq(organisations.id, org.orgId))),
+      DENIED
+    );
+  });
+});
+
+describe('rate limits', () => {
+  it('count attempts from several requests at once, per key', async () => {
+    const key = `test:${org.orgId}`;
+    const results = await Promise.all(Array.from({ length: 8 }, () => codeOf(limitRate(key, 5, 60))));
+    expect(results.filter((code) => code === 'no error')).toHaveLength(5);
+    await expectCode(limitRate(`${key}:other`, 5, 60), 'no error');
+  });
+});

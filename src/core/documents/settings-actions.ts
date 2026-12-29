@@ -4,9 +4,8 @@ import { z as zod } from 'zod';
 import { z } from '@/lib/validation';
 import { defineAction } from '../context/define-action';
 import { AppError } from '../errors';
-import { documentCounters } from '../settings/schema';
 import { writeSettings } from '../settings/settings';
-import { listNumbering } from './numbering';
+import { listNumbering, saveNumberFormat } from './numbering';
 import { documentSettings } from './settings';
 
 const line = zod.string().trim().max(200, 'too_long');
@@ -44,14 +43,10 @@ export const saveNumbering = defineAction(
     if (all.some((item) => item.kind !== input.kind && item.prefix.toLowerCase() === input.prefix.toLowerCase())) {
       throw new AppError('invalid_input', {}, { prefix: 'duplicate' });
     }
-    const { kind, ...format } = input;
-    await tx
-      .insert(documentCounters)
-      .values({ orgId: ctx.org.id, kind, ...format })
-      .onConflictDoUpdate({ target: [documentCounters.orgId, documentCounters.kind], set: format });
+    await saveNumberFormat(tx, ctx.org.id, input);
     await audit({
       action: 'settings.numbering_changed',
-      entity: { type: 'settings', label: kind },
+      entity: { type: 'settings', label: input.kind },
       changes: { prefix: { from: current.prefix, to: input.prefix } }
     });
   }

@@ -82,7 +82,7 @@ export function UserMenu({ user, orgs, orgId, canCreateOrg }: { user: { name: st
           {t('myAccount')}
         </DropdownMenuItem>
         {others.map((other) => (
-          <DropdownMenuItem key={other} onClick={() => start(() => setLocale(other))} lang={other}>
+          <DropdownMenuItem key={other} onClick={() => start(async () => void (await setLocale(other)))} lang={other}>
             <IconLanguage />
             {other === 'ar' ? 'العربية' : 'English'}
           </DropdownMenuItem>

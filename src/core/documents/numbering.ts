@@ -1,4 +1,5 @@
 import 'server-only';
+import { sql } from 'drizzle-orm';
 import { moduleServers } from '@/modules/server';
 import type { Tx } from '../db/client';
 import { documentCounters } from '../settings/schema';
@@ -17,3 +18,12 @@ export async function listNumbering(tx: Tx): Promise<Numbering[]> {
         : { kind, prefix, withYear: true, padding: 5, lastNumber: 0 };
     });
 }
+
+/**
+ * Stores how numbers look. Written in SQL because the app has no right to name `last_number`, not even to
+ * leave it at its default.
+ */
+export const saveNumberFormat = (tx: Tx, orgId: string, { kind, prefix, withYear, padding }: Omit<Numbering, 'lastNumber'>) =>
+  tx.execute(sql`insert into document_counters (org_id, kind, prefix, with_year, padding)
+    values (${orgId}, ${kind}, ${prefix}, ${withYear}, ${padding})
+    on conflict (org_id, kind) do update set prefix = excluded.prefix, with_year = excluded.with_year, padding = excluded.padding`);

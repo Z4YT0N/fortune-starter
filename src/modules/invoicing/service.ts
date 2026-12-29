@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import type { Context, Organisation } from '@/core/context/context';
 import type { Tx } from '@/core/db/client';
 import type { Party } from '@/core/documents/columns';
-import { priceDocument } from '@/core/documents/pricing';
+import { priceDocument, ratesUsedBy } from '@/core/documents/pricing';
 import { isSaudiVatNumber, zatcaQr } from '@/core/documents/zatca-qr';
 import { AppError } from '@/core/errors';
 import { readSettings } from '@/core/settings/settings';
@@ -56,7 +56,12 @@ export async function saveDraft(
 
   const customer = await customerById(tx, fixed.customerId);
   if (!customer) throw new AppError('customer_missing', {}, { customerId: 'required' });
-  const priced = await priceDocument(tx, { ...values, ...fixed }, { currency: ctx.org.baseCurrency, exchangeRate: fixed.exchangeRate });
+  const priced = await priceDocument(
+    tx,
+    { ...values, ...fixed },
+    { currency: ctx.org.baseCurrency, exchangeRate: fixed.exchangeRate },
+    original ? ratesUsedBy(await linesOf(tx, original.id)) : undefined
+  );
   const content = {
     ...fixed,
     ...priced.totals,

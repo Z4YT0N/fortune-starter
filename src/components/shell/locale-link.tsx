@@ -16,7 +16,7 @@ export function LocaleLink() {
         type='button'
         lang={other}
         disabled={pending}
-        onClick={() => start(() => setLocale(other))}
+        onClick={() => start(async () => void (await setLocale(other)))}
         className='rounded-md px-2 py-1 text-base hover:bg-menu-foreground/10'
       >
         {other === 'ar' ? 'العربية' : 'English'}

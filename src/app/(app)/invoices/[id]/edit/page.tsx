@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { PageHeader } from '@/components/page';
 import { withOrg } from '@/core/context/context';
 import { definePage } from '@/core/context/define-page';
+import { ratesUsedBy } from '@/core/documents/pricing';
 import { documentSettings } from '@/core/documents/settings';
 import { listTaxRates } from '@/core/documents/tax-rates';
 import { readSettings } from '@/core/settings/settings';
@@ -16,13 +17,15 @@ import { invoiceById, linesOf } from '@/modules/invoicing/service';
 export default definePage({ permission: 'invoices.write' }, async ({ ctx, params }) => {
   if (!isId(params.id)) notFound();
   const t = await getTranslations('invoicing');
-  const { invoice, lines, taxRates, original, print } = await withOrg(ctx, async (tx) => {
+  const { invoice, lines, taxRates, original, charged, print } = await withOrg(ctx, async (tx) => {
     const row = await invoiceById(tx, params.id);
     return {
       invoice: row,
       lines: await linesOf(tx, params.id),
       taxRates: await listTaxRates(tx, { archived: true }),
       original: row?.originalInvoiceId ? await invoiceById(tx, row.originalInvoiceId) : null,
+      // A credit note is calculated with the VAT of its invoice, not with today's rates.
+      charged: ratesUsedBy(row?.originalInvoiceId ? await linesOf(tx, row.originalInvoiceId) : []),
       print: await readSettings(tx, ctx.org.id, documentSettings)
     };
   });
@@ -52,7 +55,7 @@ export default definePage({ permission: 'invoices.write' }, async ({ ctx, params
           lines: lineValues(lines)
         }}
         customer={{ id: invoice.customerId, name: invoice.buyer.name, nameEn: invoice.buyer.nameEn }}
-        taxRates={taxRates.filter((rate) => !rate.archivedAt || used.has(rate.id))}
+        taxRates={taxRates.filter((rate) => !rate.archivedAt || used.has(rate.id)).map((rate) => ({ ...rate, ...charged.get(rate.id) }))}
         baseCurrency={ctx.org.baseCurrency}
         bilingual={print.language === 'bilingual'}
         canCreateCustomer={ctx.can('customers.write')}
