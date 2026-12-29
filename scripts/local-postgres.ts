@@ -1,0 +1,56 @@
+/**
+ * A real Postgres for development and tests, without Docker or an installed server. The binaries come
+ * from the `embedded-postgres` package; data lives in `.data/postgres`.
+ */
+import EmbeddedPostgres from 'embedded-postgres';
+import { existsSync, rmSync } from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+
+const OWNER = { user: 'postgres', password: 'postgres' };
+
+export const isListening = (port: number) =>
+  new Promise<boolean>((resolve) => {
+    const socket = net.connect({ port, host: '127.0.0.1', timeout: 1000 });
+    socket.once('connect', () => (socket.destroy(), resolve(true)));
+    socket.once('error', () => resolve(false));
+    socket.once('timeout', () => (socket.destroy(), resolve(false)));
+  });
+
+/** Starts the server, or joins one that is already running on the port. Returns a stop function. */
+export async function startLocalPostgres(options: { dir: string; port: number; database: string; fresh?: boolean }) {
+  const dir = path.resolve(options.dir);
+  const server = new EmbeddedPostgres({
+    databaseDir: dir,
+    port: options.port,
+    ...OWNER,
+    persistent: true,
+    // UTF-8 whatever the machine's own locale is: the data is Arabic.
+    initdbFlags: ['--encoding=UTF8', '--locale=C'],
+    postgresFlags: ['-c', 'listen_addresses=127.0.0.1'],
+    onLog: () => {},
+    onError: (message) => {
+      if (/FATAL|PANIC/.test(String(message))) console.error(String(message));
+    }
+  });
+
+  const alreadyRunning = await isListening(options.port);
+  if (!alreadyRunning) {
+    if (options.fresh) rmSync(dir, { recursive: true, force: true });
+    if (!existsSync(path.join(dir, 'PG_VERSION'))) await server.initialise();
+    await server.start();
+  }
+
+  const client = server.getPgClient('postgres', '127.0.0.1');
+  await client.connect();
+  const found = await client.query('select 1 from pg_database where datname = $1', [options.database]);
+  if (!found.rowCount) await client.query(`create database ${client.escapeIdentifier(options.database)}`);
+  await client.end();
+
+  return {
+    ownerUrl: `postgres://${OWNER.user}:${OWNER.password}@127.0.0.1:${options.port}/${options.database}`,
+    stop: async () => {
+      if (!alreadyRunning) await server.stop();
+    }
+  };
+}

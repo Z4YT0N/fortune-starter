@@ -1,0 +1,12 @@
+# Supply-chain hardening. New versions wait seven days before pnpm will resolve them, and no package may
+# run an install script unless it is named here after somebody has read that script.
+minimumReleaseAge: 10080
+strictDepBuilds: true
+allowBuilds:
+  esbuild: false
+  sharp: false
+  '@embedded-postgres/darwin-arm64': true
+  '@embedded-postgres/darwin-x64': true
+  '@embedded-postgres/linux-arm64': true
+  '@embedded-postgres/linux-x64': true
+  '@embedded-postgres/windows-x64': false
