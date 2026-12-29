@@ -43,5 +43,16 @@ export function formatDateTime(value: Date | string, timeZone: string, withSecon
   return text.replace(',', '');
 }
 
+/** Whole months from one day's month to the other's: 0 within the same month. */
+export function monthsBetween(from: string, to: string) {
+  const [fromYear, fromMonth] = parts(from);
+  const [toYear, toMonth] = parts(to);
+  return (toYear - fromYear) * 12 + toMonth - fromMonth;
+}
+
+/**
+ * A real calendar day of this era. Years outside 1900 to 2199 are refused: `Date` reads year 50 as 1950
+ * and writes year 10000 in another format, so arithmetic with them goes wrong.
+ */
 export const isDay = (value: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+  /^(19|20|21)\d{2}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);

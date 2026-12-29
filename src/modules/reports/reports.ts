@@ -3,7 +3,7 @@ import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { Context } from '@/core/context/context';
 import type { Tx } from '@/core/db/client';
 import type { ExportColumn } from '@/core/lists/define-list';
-import { monthStart, todayIn } from '@/lib/dates';
+import { monthsBetween, monthStart, todayIn } from '@/lib/dates';
 import { currencyExponent, minorToDecimal, trimDecimal } from '@/lib/money';
 import { localName } from '@/lib/text';
 import { customers } from '../customers/schema';
@@ -46,12 +46,10 @@ export async function salesByMonth(tx: Tx, period: Period) {
     .where(inPeriod(period))
     .groupBy(sql`1`);
   const found = new Map(rows.map((row) => [row.month, row]));
-  const months: typeof rows = [];
-  for (let day = monthStart(period.from); day <= period.to; day = monthStart(day, 1)) {
-    const month = day.slice(0, 7);
-    months.push(found.get(month) ?? { month, documents: 0, sales: 0, credits: 0, net: 0, tax: 0 });
-  }
-  return months;
+  return Array.from({ length: monthsBetween(period.from, period.to) + 1 }, (_, index) => {
+    const month = monthStart(period.from, index).slice(0, 7);
+    return found.get(month) ?? { month, documents: 0, sales: 0, credits: 0, net: 0, tax: 0 };
+  });
 }
 
 export const reports: Report[] = [
