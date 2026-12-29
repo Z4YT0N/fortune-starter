@@ -440,14 +440,15 @@ CREATE TABLE "payment_links" (
 	"org_id" uuid NOT NULL,
 	"invoice_id" uuid NOT NULL,
 	"gateway" text NOT NULL,
-	"gateway_ref" text NOT NULL,
-	"url" text NOT NULL,
+	"gateway_ref" text,
+	"url" text,
 	"amount" bigint NOT NULL,
 	"currency" char(3) NOT NULL,
-	"status" text DEFAULT 'open' NOT NULL,
+	"status" text DEFAULT 'creating' NOT NULL,
 	"created_by" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "payment_links_ref_key" UNIQUE("gateway","gateway_ref")
+	CONSTRAINT "payment_links_ref_key" UNIQUE("gateway","gateway_ref"),
+	CONSTRAINT "payment_links_ref_check" CHECK (status in ('creating', 'closed') or (gateway_ref is not null and url is not null))
 );
 --> statement-breakpoint
 ALTER TABLE "payment_links" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -603,6 +604,7 @@ CREATE INDEX "invoices_org_issue_date_idx" ON "invoices" USING btree ("org_id","
 CREATE INDEX "invoices_customer_idx" ON "invoices" USING btree ("org_id","customer_id");--> statement-breakpoint
 CREATE INDEX "invoices_original_idx" ON "invoices" USING btree ("org_id","original_invoice_id");--> statement-breakpoint
 CREATE INDEX "invoices_search_idx" ON "invoices" USING gin (search_text gin_trgm_ops);--> statement-breakpoint
+CREATE UNIQUE INDEX "payment_links_one_open" ON "payment_links" USING btree ("org_id","invoice_id","gateway","amount") WHERE status in ('creating', 'open');--> statement-breakpoint
 CREATE INDEX "payment_links_invoice_idx" ON "payment_links" USING btree ("org_id","invoice_id");--> statement-breakpoint
 CREATE INDEX "payments_invoice_idx" ON "payments" USING btree ("org_id","invoice_id");--> statement-breakpoint
 CREATE INDEX "payments_date_idx" ON "payments" USING btree ("org_id","paid_on");--> statement-breakpoint

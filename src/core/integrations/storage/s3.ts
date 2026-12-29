@@ -39,7 +39,10 @@ export function s3Storage(): FileStorage {
     async read(key) {
       const response = await request(key, { method: 'GET' });
       if (response.status === 404 || !response.body) return null;
-      return { body: response.body, size: Number(response.headers.get('content-length')), version: response.headers.get('etag') };
+      const version = response.headers.get('etag');
+      // Without it nobody would notice content that was replaced after the check.
+      if (!version) throw new Error('The file store sends no ETag');
+      return { body: response.body, size: Number(response.headers.get('content-length')), version };
     },
     async delete(key) {
       await request(key, { method: 'DELETE' });

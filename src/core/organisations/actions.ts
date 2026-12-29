@@ -162,12 +162,13 @@ export const saveRole = defineAction(
     let current: string[] = [];
     let roleId = input.id;
     if (roleId) {
+      // Two people who edit the same role at once: the second waits, and everything below sees what the first saved.
+      await tx.select({ id: roles.id }).from(roles).where(eq(roles.id, roleId)).for('no key update');
       const role = await roleById(tx, roleId);
       if (role.isOwner) throw new AppError('role_locked');
-      // Two people who edit the same role at once: the second waits, and then replaces what the first saved.
-      await tx.select({ id: roles.id }).from(roles).where(eq(roles.id, roleId)).for('no key update');
       current = (await tx.select({ key: rolePermissions.permission }).from(rolePermissions).where(eq(rolePermissions.roleId, roleId))).map((row) => row.key);
-      await tx.update(roles).set({ name: input.name, nameEn: input.nameEn }).where(eq(roles.id, roleId));
+      const saved = await tx.update(roles).set({ name: input.name, nameEn: input.nameEn }).where(eq(roles.id, roleId)).returning({ id: roles.id });
+      if (!saved.length) throw new AppError('role_above_yours');
     } else {
       [{ id: roleId }] = await tx.insert(roles).values({ orgId: ctx.org.id, name: input.name, nameEn: input.nameEn }).returning({ id: roles.id });
     }

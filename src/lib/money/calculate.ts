@@ -22,6 +22,8 @@ export type DocumentInput = {
   baseCurrency?: string;
   /** Base currency units for one unit of the document currency. */
   exchangeRate?: string;
+  /** For a credit note: what earlier credit notes left of its invoice. See rule 5 below. */
+  left?: TaxLeft[];
 };
 
 export type LineResult = { discountAmount: number; net: number; taxAmount: number };
@@ -36,6 +38,8 @@ export type TaxGroup = {
   taxableBase: number;
   taxBase: number;
 };
+
+export type TaxLeft = Omit<TaxGroup, 'reason'>;
 
 export type DocumentTotals = {
   lines: LineResult[];
@@ -58,7 +62,9 @@ export type DocumentTotals = {
  *  2. Document discount, shared over the VAT groups in proportion to their nets. The units lost to
  *     rounding go to the largest remainders; a tie goes to the earlier group.
  *  3. VAT per group = round(taxable x rate). Never the sum of the VAT printed on the lines.
- *  4. Total = taxable + VAT. In the base currency VAT is converted per group, and the taxable total once.
+ *  4. Total = taxable + VAT. Into the base currency each group is converted, and the totals are the sums.
+ *  5. The VAT of a credit note is what is left of the invoice's VAT, less the VAT of what is still left afterwards. That
+ *     is the rounded product to within one unit, and all credit notes together never miss the invoice.
  */
 export function calculateDocument(input: DocumentInput): DocumentTotals {
   const exponent = currencyExponent(input.currency);
@@ -68,7 +74,7 @@ export function calculateDocument(input: DocumentInput): DocumentTotals {
     const gross = toMinor(multiply(parseDecimal(line.quantity), parseDecimal(line.unitPrice)), exponent);
     const discount = percentOf(gross, parseDecimal(line.discountPercent || '0'));
     const net = gross - discount;
-    const key = `${line.taxCategory}|${Number(line.taxRate)}|${line.taxReasonCode ?? ''}`;
+    const key = keyOf(line.taxCategory, line.taxRate, line.taxReasonCode);
     const group = groups.get(key);
     if (group) group.net += net;
     else groups.set(key, { line, net });
@@ -96,17 +102,21 @@ export function calculateDocument(input: DocumentInput): DocumentTotals {
 
   const taxableTotal = subtotal - discountTotal;
   const taxables = ordered.map((group, index) => group.net - shares[index]);
-  // Converted once and then shared, so the groups add up to the total in the books as well.
-  const taxablesBase = allocate(toBase(taxableTotal), taxables);
 
   let taxTotal = 0n;
   let taxTotalBase = 0n;
+  let taxableTotalBase = 0n;
   const taxes = ordered.map(({ line }, index): TaxGroup => {
     const taxable = taxables[index];
-    const tax = percentOf(taxable, parseDecimal(line.taxRate));
-    const taxBase = toBase(tax);
+    const left = input.left?.find((group) => keyOf(group.category, group.rate, group.reasonCode) === keyOf(line.taxCategory, line.taxRate, line.taxReasonCode));
+    const after = left && BigInt(left.taxable) - taxable;
+    const vatOf = (amount: bigint) => percentOf(amount, parseDecimal(line.taxRate));
+    const tax = after === undefined ? vatOf(taxable) : BigInt(left!.tax) - vatOf(after);
+    const taxableBase = after === undefined ? toBase(taxable) : BigInt(left!.taxableBase) - toBase(after);
+    const taxBase = after === undefined ? toBase(tax) : BigInt(left!.taxBase) - toBase(vatOf(after));
     taxTotal += tax;
     taxTotalBase += taxBase;
+    taxableTotalBase += taxableBase;
     return {
       category: line.taxCategory,
       rate: line.taxRate,
@@ -114,7 +124,7 @@ export function calculateDocument(input: DocumentInput): DocumentTotals {
       reason: line.taxReason ?? null,
       taxable: toSafeNumber(taxable),
       tax: toSafeNumber(tax),
-      taxableBase: toSafeNumber(taxablesBase[index]),
+      taxableBase: toSafeNumber(taxableBase),
       taxBase: toSafeNumber(taxBase)
     };
   });
@@ -132,9 +142,11 @@ export function calculateDocument(input: DocumentInput): DocumentTotals {
     taxTotal: toSafeNumber(taxTotal),
     total: toSafeNumber(taxableTotal + taxTotal),
     taxTotalBase: toSafeNumber(taxTotalBase),
-    totalBase: toSafeNumber(toBase(taxableTotal) + taxTotalBase)
+    totalBase: toSafeNumber(taxableTotalBase + taxTotalBase)
   };
 }
+
+const keyOf = (category: string, rate: string, reasonCode?: string | null) => `${category}|${Number(rate)}|${reasonCode ?? ''}`;
 
 /** Splits `amount` in proportion to `weights` so that the parts add up to it exactly. */
 export function allocate(amount: bigint, weights: bigint[]): bigint[] {

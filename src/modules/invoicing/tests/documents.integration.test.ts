@@ -183,6 +183,21 @@ describe('issuing', () => {
     );
   });
 
+  it('refuses amounts in the currency of the books that were moved between VAT groups', async () => {
+    const lines: DocumentInput['lines'] = [
+      { quantity: '1', unitPrice: '1', taxRate: '15', taxCategory: 'S' },
+      { quantity: '1', unitPrice: '1', taxRate: '0', taxCategory: 'Z', taxReason: 'x' }
+    ];
+    await expectCode(
+      as(org, async (tx) => {
+        const id = await draft(tx, { input: { lines } });
+        await tx.execute(sql`update invoice_taxes set taxable_base = taxable_base + case when rate = 0 then 1 else -1 end where invoice_id = ${id}`);
+        return issue(tx, id);
+      }),
+      'totals_mismatch'
+    );
+  });
+
   it('accepts what the calculator produces: discounts, several VAT groups, other currencies', async () => {
     const lines: DocumentInput['lines'] = [
       { quantity: '3.5', unitPrice: '19.99', discountPercent: '12.5', taxRate: '15', taxCategory: 'S' },
@@ -310,6 +325,19 @@ describe('credit notes', () => {
     const { id } = await issued();
     const codes = await Promise.all([1, 2, 3].map(() => codeOf(issued({ kind: 'credit_note', originalId: id, price: '60' }))));
     expect(codes.toSorted()).toEqual(['credit_exceeds_invoice', 'credit_exceeds_invoice', 'no error']);
+  });
+
+  it('that take everything still have to be right in every figure', async () => {
+    const { id } = await issued();
+    const forged = (statement: ReturnType<typeof sql>) =>
+      as(org, async (tx) => {
+        const note = await draft(tx, { kind: 'credit_note', originalId: id });
+        await tx.execute(sql`${statement} where invoice_id = ${note}`);
+        return issue(tx, note);
+      });
+    await expectCode(forged(sql`update invoice_lines set tax_rate = 0, tax_category = 'Z', tax_amount = 0`), 'credit_outdated');
+    await expectCode(forged(sql`update invoice_lines set quantity = 2, discount_amount = 10000`), 'totals_mismatch');
+    await expectCode(forged(sql`update invoice_taxes set tax = tax - 1`), 'credit_outdated');
   });
 
   it('cannot credit VAT that was not charged', async () => {

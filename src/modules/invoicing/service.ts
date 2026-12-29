@@ -12,7 +12,7 @@ import { readSettings } from '@/core/settings/settings';
 import { addDays, todayIn } from '@/lib/dates';
 import { currencyExponent, minorToDecimal } from '@/lib/money';
 import { customerById, partyOf, type Customer } from '../customers/queries';
-import { isRemainder, remainderOf } from './credit';
+import { leftToCredit, restOf } from './credit';
 import { einvoicing } from './einvoicing';
 import type { invoiceInput } from './input';
 import { invoiceLines, invoices, invoiceTaxes } from './schema';
@@ -44,14 +44,21 @@ export async function saveDraft(
   tx: Tx,
   ctx: Pick<Context, 'org' | 'user'>,
   values: Values,
-  options: { id?: string; /** `updatedAt` the editor started from. */ version?: string; credit?: { original: Invoice; lineIds: (string | null)[] } } = {}
+  options: {
+    id?: string;
+    /** `updatedAt` the editor started from. */ version?: string;
+    /** A new credit note for this invoice. */ corrects?: string;
+    lineIds?: (string | null)[];
+  } = {}
 ): Promise<string> {
   const current = options.id ? await lockInvoice(tx, options.id) : null;
   if (current && current.status !== 'draft') throw new AppError('invoice_issued');
-  if (current && options.version && current.updatedAt.toISOString() !== options.version) throw new AppError('changed_meanwhile');
+  if (current && options.version !== undefined && current.updatedAt.toISOString() !== options.version) throw new AppError('changed_meanwhile');
 
-  // A credit note keeps the customer, currency and rate of the invoice it corrects.
-  const original = options.credit?.original ?? (current?.originalInvoiceId ? await invoiceById(tx, current.originalInvoiceId) : null);
+  // A credit note keeps the customer, currency and rate of the invoice it corrects. The invoice is locked, so that what
+  // is left of it stays the same until the end.
+  const corrects = options.corrects ?? current?.originalInvoiceId;
+  const original = corrects ? await lockInvoice(tx, corrects) : null;
   const fixed = original
     ? { customerId: original.customerId, currency: original.currency, exchangeRate: original.exchangeRate }
     : { customerId: values.customerId, currency: values.currency, exchangeRate: values.currency === ctx.org.baseCurrency ? '1' : values.exchangeRate };
@@ -65,7 +72,7 @@ export async function saveDraft(
     tx,
     { ...values, ...fixed },
     { currency: ctx.org.baseCurrency, exchangeRate: fixed.exchangeRate },
-    original ? ratesUsedBy(await linesOf(tx, original.id)) : undefined
+    original ? { rates: ratesUsedBy(await linesOf(tx, original.id)), left: await leftToCredit(tx, original.id) } : undefined
   );
   const content = {
     ...fixed,
@@ -85,15 +92,7 @@ export async function saveDraft(
   };
 
   let id = options.id;
-  let lineIds = options.credit?.lineIds;
-  const rest = original && (await remainderOf(tx, original));
-  if (rest && isRemainder(values, rest.values)) {
-    const { lines, taxes, ...totals } = rest.amounts;
-    Object.assign(content, totals);
-    priced.taxes = taxes;
-    priced.lines = priced.lines.map((line, index) => ({ ...line, ...lines[index] }));
-    lineIds = rest.lineIds;
-  }
+  let lineIds = options.lineIds;
   if (id) {
     // Which invoice line each position credits survives an edit as long as the product line does.
     if (original) lineIds ??= await originalLineIds(tx, id, values);
@@ -128,7 +127,7 @@ export async function issueInvoice(tx: Tx, ctx: Pick<Context, 'org' | 'user'>, i
   const draft = await lockInvoice(tx, id);
   if (draft.status !== 'draft') throw new AppError('invoice_issued');
   // Somebody changed the draft after this person read it. What is issued cannot be taken back.
-  if (version && draft.updatedAt.toISOString() !== version) throw new AppError('changed_meanwhile');
+  if (version !== undefined && draft.updatedAt.toISOString() !== version) throw new AppError('changed_meanwhile');
 
   // The customer's details as they are today: somebody may have completed them since the draft was saved.
   const customer = draft.kind === 'invoice' ? await customerById(tx, draft.customerId) : null;
@@ -211,7 +210,7 @@ export const linesOf = (tx: Tx, invoiceId: string) =>
 export async function draftCreditNote(tx: Tx, ctx: Pick<Context, 'org' | 'user'>, invoiceId: string): Promise<string> {
   const original = await invoiceById(tx, invoiceId);
   if (!original || original.kind !== 'invoice' || original.status !== 'issued') throw new AppError('credit_invalid');
-  const rest = await remainderOf(tx, original);
+  const rest = await restOf(tx, original);
   if (!rest) throw new AppError('credit_nothing_left');
 
   return saveDraft(
@@ -219,7 +218,7 @@ export async function draftCreditNote(tx: Tx, ctx: Pick<Context, 'org' | 'user'>
     ctx,
     {
       ...original,
-      ...rest.values,
+      ...rest,
       supplyDate: null,
       dueDate: null,
       reference: original.number,
@@ -228,6 +227,6 @@ export async function draftCreditNote(tx: Tx, ctx: Pick<Context, 'org' | 'user'>
       creditReasonCode: null,
       creditReason: null
     },
-    { credit: { original, lineIds: rest.lineIds } }
+    { corrects: original.id, lineIds: rest.lineIds }
   );
 }

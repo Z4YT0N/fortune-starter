@@ -65,7 +65,7 @@ Fill in the company's details under Settings before you issue the first invoice.
 
 | | |
 |---|---|
-| `pnpm dev` | Database, migrations and the app. `pnpm dev --port 3001` for another port |
+| `pnpm dev` | Database, migrations and the app. For another port, change it in `APP_URL` in `.env` |
 | `pnpm db:generate --name <what>` | Makes a migration from a change in a `schema.ts` |
 | `pnpm test` | Unit and database tests. Starts its own Postgres |
 | `pnpm build && pnpm test:e2e` | The production build, tested in a real browser |

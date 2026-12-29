@@ -52,8 +52,10 @@ export function assertNoOpenTransaction(what: string) {
 /**
  * Runs `work` in one transaction that carries the identity row-level security relies on. Use only `tx`
  * inside. The settings are local to the transaction, so a pooled connection never keeps them.
+ *
+ * `snapshot` reads everything as it was at one moment, for a document that is put together from several queries.
  */
-export function withContext<T>(identity: DbIdentity, work: (tx: Tx) => Promise<T>): Promise<T> {
+export function withContext<T>(identity: DbIdentity, work: (tx: Tx) => Promise<T>, options: { snapshot?: boolean } = {}): Promise<T> {
   assertNoOpenTransaction('withContext');
   const transaction = async (tx: Pick<Tx, 'execute'>) => {
     await tx.execute(sql`select
@@ -62,7 +64,10 @@ export function withContext<T>(identity: DbIdentity, work: (tx: Tx) => Promise<T
       set_config('app.system', ${identity.system ? 'on' : ''}, true)`);
     return work(tx as unknown as Tx);
   };
-  return rawDb().transaction((tx) => open.run(true, () => transaction(tx)));
+  return rawDb().transaction(
+    (tx) => open.run(true, () => transaction(tx)),
+    options.snapshot ? { isolationLevel: 'repeatable read', accessMode: 'read only' } : undefined
+  );
 }
 
 /** Stops the server when it is connected as a role that row-level security does not apply to. */

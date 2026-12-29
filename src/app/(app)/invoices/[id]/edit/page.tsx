@@ -10,6 +10,7 @@ import { readSettings } from '@/core/settings/settings';
 import { trimDecimal } from '@/lib/money';
 import { isId } from '@/lib/validation';
 import { InvoiceForm } from '@/modules/invoicing/components/invoice-form';
+import { leftToCredit } from '@/modules/invoicing/credit';
 import { lineValues } from '@/modules/invoicing/form-values';
 import type { InvoiceFormValues } from '@/modules/invoicing/input';
 import { invoiceById, linesOf } from '@/modules/invoicing/service';
@@ -17,13 +18,14 @@ import { invoiceById, linesOf } from '@/modules/invoicing/service';
 export default definePage({ permission: 'invoices.write' }, async ({ ctx, params }) => {
   if (!isId(params.id)) notFound();
   const t = await getTranslations('invoicing');
-  const { invoice, lines, taxRates, original, charged, print } = await withOrg(ctx, async (tx) => {
+  const { invoice, lines, taxRates, original, left, charged, print } = await withOrg(ctx, async (tx) => {
     const row = await invoiceById(tx, params.id);
     return {
       invoice: row,
       lines: await linesOf(tx, params.id),
       taxRates: await listTaxRates(tx, { archived: true }),
       original: row?.originalInvoiceId ? await invoiceById(tx, row.originalInvoiceId) : null,
+      left: row?.originalInvoiceId ? await leftToCredit(tx, row.originalInvoiceId) : undefined,
       // A credit note is calculated with the VAT of its invoice, not with today's rates.
       charged: ratesUsedBy(row?.originalInvoiceId ? await linesOf(tx, row.originalInvoiceId) : []),
       print: await readSettings(tx, ctx.org.id, documentSettings)
@@ -39,6 +41,7 @@ export default definePage({ permission: 'invoices.write' }, async ({ ctx, params
         id={invoice.id}
         version={invoice.updatedAt.toISOString()}
         corrects={original?.number ?? undefined}
+        left={left}
         values={{
           customerId: invoice.customerId,
           currency: invoice.currency,

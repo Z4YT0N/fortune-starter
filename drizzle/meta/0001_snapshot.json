@@ -1,6 +1,6 @@
 {
-  "id": "5657ae0d-132a-4359-af19-907a5c974681",
-  "prevId": "7ab93df5-b32c-48b9-84a3-3c16cc7f44ae",
+  "id": "cc28e8d7-1aa6-4323-93f1-667bbfa63f7d",
+  "prevId": "f6063a38-82c2-451a-a357-bde2adfa67ca",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4162,13 +4162,13 @@
           "name": "gateway_ref",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "url": {
           "name": "url",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "amount": {
           "name": "amount",
@@ -4187,7 +4187,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'open'"
+          "default": "'creating'"
         },
         "created_by": {
           "name": "created_by",
@@ -4204,6 +4204,40 @@
         }
       },
       "indexes": {
+        "payment_links_one_open": {
+          "name": "payment_links_one_open",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "gateway",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "amount",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "status in ('creating', 'open')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "payment_links_invoice_idx": {
           "name": "payment_links_invoice_idx",
           "columns": [
@@ -4297,7 +4331,12 @@
           "withCheck": "org_id = (select app.org_id()) and (select app.can('payments.record'))"
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "payment_links_ref_check": {
+          "name": "payment_links_ref_check",
+          "value": "status in ('creating', 'closed') or (gateway_ref is not null and url is not null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.payments": {

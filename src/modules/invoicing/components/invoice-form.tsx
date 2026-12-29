@@ -7,7 +7,7 @@ import { Panel } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import type { TaxRate } from '@/core/documents/tax-rates';
 import { submitProps, useActionForm } from '@/lib/form';
-import { CURRENCIES } from '@/lib/money';
+import { CURRENCIES, type TaxLeft } from '@/lib/money';
 import { saveInvoice } from '../actions';
 import { CREDIT_REASONS, invoiceInput, type InvoiceFormValues } from '../input';
 import { CustomerPicker } from './editor/customer-picker';
@@ -20,13 +20,15 @@ export type InvoiceFormProps = {
   customer: { id: string; name: string; nameEn?: string | null } | null;
   /** Set when this is a credit note: number of the invoice it corrects. */
   corrects?: string;
+  /** On a credit note: what is left of that invoice. */
+  left?: TaxLeft[];
   taxRates: TaxRate[];
   baseCurrency: string;
   bilingual: boolean;
   canCreateCustomer: boolean;
 };
 
-export function InvoiceForm({ id, version, values, customer, corrects, taxRates, baseCurrency, bilingual, canCreateCustomer }: InvoiceFormProps) {
+export function InvoiceForm({ id, version, values, customer, corrects, left, taxRates, baseCurrency, bilingual, canCreateCustomer }: InvoiceFormProps) {
   const t = useTranslations('invoicing');
   const docs = useTranslations('documents');
   const common = useTranslations('common');
@@ -102,7 +104,14 @@ export function InvoiceForm({ id, version, values, customer, corrects, taxRates,
           )}
         </div>
       </Panel>
-      <LinesEditor form={form as never} taxRates={taxRates} baseCurrency={baseCurrency} bilingual={bilingual || locale === 'en'} units={catalog.units} />
+      <LinesEditor
+        form={form as never}
+        taxRates={taxRates}
+        baseCurrency={baseCurrency}
+        bilingual={bilingual || locale === 'en'}
+        units={catalog.units}
+        left={left}
+      />
       <Panel>
         <div className='grid gap-4 md:grid-cols-2'>
           <form.AppField name='notes'>{(field) => <field.TextareaField label={docs('notes')} rows={3} />}</form.AppField>

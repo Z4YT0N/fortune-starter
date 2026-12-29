@@ -97,6 +97,9 @@ function createAuth() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // The library can skip the second step on a trusted device for 30 days. This app does not offer that, so a
+        // request made by hand must not switch it on either.
+        if (ctx.path.startsWith('/two-factor/verify')) return { context: { ...ctx, body: { ...ctx.body, trustDevice: false } } };
         const address = typeof ctx.body?.email === 'string' ? normalizeEmail(ctx.body.email) : null;
         if (!address) return;
         const limits: Record<string, [max: number, seconds: number]> = {

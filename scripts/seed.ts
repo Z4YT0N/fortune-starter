@@ -93,5 +93,5 @@ for (const { key } of ordered) {
 
 await owner.end();
 await closeDb();
-console.log(`\nDemo company created. Sign in at ${process.env.APP_URL} with password: ${password}\n`);
+console.log(`\nDemo company created. Sign in with password: ${password}\n`);
 for (const person of people) console.log(`  ${person.email.padEnd(28)} ${person.role}`);

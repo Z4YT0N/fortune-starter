@@ -22,7 +22,7 @@ import { localName } from '@/lib/text';
 import { contactOf } from '../customers/queries';
 import { customers } from '../customers/schema';
 import { invoiceBalances, invoices } from './schema';
-import { balanceOf, closeStalePages } from './payments';
+import { balanceOf, closePages } from './payments';
 import { invoiceById } from './service';
 import { invoicingSettings } from './settings';
 
@@ -113,13 +113,6 @@ const remindOverdue = defineJob({
       }
     });
   }
-});
-
-/** Added whenever the amount due changes. */
-export const closePages = defineJob({
-  type: 'invoicing.close_pages',
-  payload: z.object({ invoiceId: z.uuid() }),
-  run: ({ payload, orgId }) => closeStalePages(orgId!, payload.invoiceId)
 });
 
 export const invoicingJobs = [sendInvoice, remindOverdue, closePages] as JobDefinition[];

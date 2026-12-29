@@ -62,11 +62,10 @@ no exceptions per person: make another role.
   1. line = round(quantity × price) − round(that × line discount %)
   2. the discount on the document is divided over the VAT groups by largest remainder, so the parts add up
   3. VAT = round(taxable amount × rate), once for each VAT group, as EN 16931 and ZATCA ask
-- **The credit note that closes an invoice takes what is left**, it is not calculated: several notes that are each
-  rounded correctly can miss the invoice by a halala. `src/modules/invoicing/credit.ts` and `app.closes_invoice` in the
-  database hold the same rule.
-- In the currency of the books, the amount before VAT is converted once and shared over the VAT groups by largest
-  remainder; VAT is converted for each group.
+- **The VAT of a credit note is what is left of the invoice's VAT, less the VAT of what is left afterwards.** Each part is
+  right to within a halala, and all parts together are exactly the invoice. The proposal for a credit note is made in
+  `src/modules/invoicing/credit.ts`.
+- In the currency of the books each VAT group is converted, and the totals are the sums of the groups.
 - When an invoice is issued, a trigger adds everything up again and refuses figures that do not agree.
 - Prices are entered without VAT. Prices that include VAT are not supported.
 

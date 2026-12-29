@@ -12,7 +12,7 @@ import { Money } from '@/components/values';
 import type { DocumentInputValues, LineInputValues } from '@/core/documents/input';
 import type { TaxRate } from '@/core/documents/tax-rates';
 import { withForm } from '@/lib/form';
-import { calculateDocument, isDecimal, trimDecimal, type DocumentTotals } from '@/lib/money';
+import { calculateDocument, isDecimal, trimDecimal, type DocumentTotals, type TaxLeft } from '@/lib/money';
 import { localName, normalizeNumber } from '@/lib/text';
 import { cn } from '@/lib/utils';
 import { ItemInput } from './item-input';
@@ -32,12 +32,13 @@ export const blankLine = (taxRateId: string, unit: string): LineInputValues => (
 });
 
 /** The same calculation as the server. Null while something typed is not a number yet. */
-export function previewTotals(values: EditorValues, rates: Map<string, TaxRate>, baseCurrency: string): DocumentTotals | null {
+export function previewTotals(values: EditorValues, rates: Map<string, TaxRate>, baseCurrency: string, left?: TaxLeft[]): DocumentTotals | null {
   const number = (value: string | undefined, fallback = '0') => normalizeNumber(value ?? '') || fallback;
   try {
     return calculateDocument({
       currency: values.currency,
       baseCurrency,
+      left,
       exchangeRate: values.currency === baseCurrency ? '1' : number(values.exchangeRate, '1'),
       discountType: values.discountType,
       discountValue: number(values.discountValue),
@@ -61,11 +62,20 @@ export function previewTotals(values: EditorValues, rates: Map<string, TaxRate>,
 
 const GRID = 'md:grid md:grid-cols-[minmax(12rem,1fr)_5rem_5.5rem_7rem_4.5rem_8.5rem_7rem_4rem] md:items-start md:gap-1.5';
 
+type EditorProps = {
+  taxRates: TaxRate[];
+  baseCurrency: string;
+  bilingual: boolean;
+  units: string[];
+  /** On a credit note: what is left of its invoice. */
+  left?: TaxLeft[];
+};
+
 /** Lines and totals of a priced document. Shared by invoices, credit notes and quotations. */
 export const LinesEditor = withForm({
   defaultValues: {} as EditorValues,
-  props: { taxRates: [] as TaxRate[], baseCurrency: 'SAR', bilingual: false, units: [] as string[] },
-  render: function Render({ form, taxRates, baseCurrency, bilingual, units }) {
+  props: { taxRates: [], baseCurrency: 'SAR', bilingual: false, units: [] } as EditorProps,
+  render: function Render({ form, taxRates, baseCurrency, bilingual, units, left }) {
     const t = useTranslations('documents');
     const locale = useLocale();
     const rates = new Map(taxRates.map((rate) => [rate.id, rate]));
@@ -238,7 +248,7 @@ export const LinesEditor = withForm({
                   <IconPlus />
                   {t('addLine')}
                 </Button>
-                <Totals form={form as never} taxRates={taxRates} baseCurrency={baseCurrency} />
+                <Totals form={form as never} taxRates={taxRates} baseCurrency={baseCurrency} left={left} />
               </div>
             </>
           )}
@@ -255,15 +265,15 @@ export const LinesEditor = withForm({
 
 const Totals = withForm({
   defaultValues: {} as EditorValues,
-  props: { taxRates: [] as TaxRate[], baseCurrency: 'SAR' },
-  render: function Render({ form, taxRates, baseCurrency }) {
+  props: { taxRates: [], baseCurrency: 'SAR' } as Pick<EditorProps, 'taxRates' | 'baseCurrency' | 'left'>,
+  render: function Render({ form, taxRates, baseCurrency, left }) {
     const t = useTranslations('documents');
     const locale = useLocale();
     const rates = new Map(taxRates.map((rate) => [rate.id, rate]));
     return (
       <form.Subscribe selector={(state) => state.values}>
         {(values) => {
-          const totals = previewTotals(values, rates, baseCurrency);
+          const totals = previewTotals(values, rates, baseCurrency, left);
           const row = (label: string, amount: number | undefined, className?: string) => (
             <div className={cn('flex items-baseline justify-between gap-6', className)}>
               <dt>{label}</dt>

@@ -6,9 +6,10 @@ import { startLocalPostgres } from './local-postgres.ts';
 import { runMigrations } from './migrate.ts';
 
 loadEnv({ create: true });
-// `pnpm dev --port 3111`: links and the origin check must know the real address.
-const port = process.argv[process.argv.indexOf('--port') + 1];
-if (process.argv.includes('--port')) process.env.APP_URL = `http://localhost:${port}`;
+// Links and the origin check must know the real address, so the port of APP_URL is the port of the server.
+const flag = process.argv.indexOf('--port');
+if (flag > 0) process.env.APP_URL = `http://localhost:${process.argv[flag + 1]}`;
+const port = new URL(process.env.APP_URL!).port || '3000';
 const { DATABASE_URL, DATABASE_MIGRATION_URL, LOCAL_POSTGRES, LOCAL_POSTGRES_PORT } = process.env;
 
 let stopDatabase = async () => {};
@@ -30,7 +31,7 @@ if (process.argv.includes('--database-only')) {
   setInterval(() => {}, 1 << 30);
 } else {
   const next = path.resolve('node_modules/next/dist/bin/next');
-  const web = spawn(process.execPath, [next, 'dev', ...process.argv.slice(2)], { stdio: 'inherit' });
+  const web = spawn(process.execPath, [next, 'dev', ...(flag > 0 ? [] : ['--port', port]), ...process.argv.slice(2)], { stdio: 'inherit' });
   const stop = () => web.kill('SIGINT');
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);

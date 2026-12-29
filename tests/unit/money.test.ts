@@ -80,6 +80,24 @@ describe('calculateDocument', () => {
     expect(result).toMatchObject({ taxTotal: 1500, taxTotalBase: 5625, totalBase: 43125 });
   });
 
+  it('gives credit notes the VAT of the invoice, never a unit more or less, and no part more than a unit off', () => {
+    let left = { category: 'S' as const, rate: '15.00', reasonCode: '', taxable: 300, tax: 45, taxableBase: 1125, taxBase: 169 };
+    for (let part = 0; part < 100; part++) {
+      const { taxes } = calculateDocument({ currency: 'USD', baseCurrency: 'SAR', exchangeRate: '3.75', lines: [line('1', '0.03')], left: [left] });
+      // 15% of 0.03 is less than half a unit, so most parts have none.
+      expect(taxes[0].tax).toBeGreaterThanOrEqual(0);
+      expect(taxes[0].tax).toBeLessThanOrEqual(1);
+      left = {
+        ...left,
+        taxable: left.taxable - taxes[0].taxable,
+        tax: left.tax - taxes[0].tax,
+        taxableBase: left.taxableBase - taxes[0].taxableBase,
+        taxBase: left.taxBase - taxes[0].taxBase
+      };
+    }
+    expect(left).toMatchObject({ taxable: 0, tax: 0, taxableBase: 0, taxBase: 0 });
+  });
+
   it('handles currencies with three decimals and none', () => {
     expect(calculateDocument({ currency: 'KWD', lines: [line('1', '1.2345')] }).subtotal).toBe(1235);
     expect(calculateDocument({ currency: 'JPY', lines: [line('3', '10.5')] }).subtotal).toBe(32);

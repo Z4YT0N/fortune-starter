@@ -12,8 +12,8 @@ import { currencyExponent, formatAmount, parseDecimal, toMinor, toSafeNumber } f
 import { id, optionalText, text, z } from '@/lib/validation';
 import { contactOf } from '../customers/queries';
 import { invoiceInput, paymentInput } from './input';
-import { closePages, sendInvoice as sendJob } from './jobs';
-import { openPaymentPage, syncPaymentPage } from './payments';
+import { sendInvoice as sendJob } from './jobs';
+import { closePages, openPaymentPage, syncPaymentPage } from './payments';
 import { gatewayReceipts, invoices, paymentLinks, payments } from './schema';
 import { draftCreditNote, invoiceById, issueInvoice as issue, saveDraft } from './service';
 import { invoicingSettings } from './settings';
@@ -21,7 +21,7 @@ import { invoicingSettings } from './settings';
 const byId = z.object({ id: id() });
 
 export const saveInvoice = defineAction(
-  { permission: 'invoices.write', input: z.object({ id: id().optional(), version: z.string().optional(), values: invoiceInput }) },
+  { permission: 'invoices.write', input: z.object({ id: id().optional(), version: z.iso.datetime().optional(), values: invoiceInput }) },
   async ({ ctx, tx, input, audit }) => {
     const savedId = await saveDraft(tx, ctx, input.values, input);
     const saved = (await invoiceById(tx, savedId))!;
@@ -36,7 +36,7 @@ export const saveInvoice = defineAction(
 
 /** Issues a draft. The permission differs for credit notes; the service and the database check it. */
 export const issueInvoice = defineAction(
-  { permission: 'invoices.write', input: z.object({ id: id(), version: z.string() }) },
+  { permission: 'invoices.write', input: z.object({ id: id(), version: z.iso.datetime() }) },
   async ({ ctx, tx, input, audit }) => {
     const draft = await invoiceById(tx, input.id);
     if (!draft) throw new AppError('not_found');
@@ -94,15 +94,19 @@ export const recordPayment = defineAction({ permission: 'payments.record', input
   return { number: payment.number! };
 });
 
-export const voidPayment = defineAction({ permission: 'payments.void', input: z.object({ id: id(), reason: text(300) }) }, async ({ tx, input, audit }) => {
-  const [payment] = await tx.update(payments).set({ voidedAt: new Date(), voidReason: input.reason }).where(eq(payments.id, input.id)).returning();
-  if (!payment) throw new AppError('not_found');
-  await audit({
-    action: 'payment.voided',
-    entity: { type: 'invoice', id: payment.invoiceId, label: payment.number },
-    changes: { reason: { to: input.reason } }
-  });
-});
+export const voidPayment = defineAction(
+  { permission: 'payments.void', input: z.object({ id: id(), reason: text(300) }) },
+  async ({ ctx, tx, input, audit }) => {
+    const [payment] = await tx.update(payments).set({ voidedAt: new Date(), voidReason: input.reason }).where(eq(payments.id, input.id)).returning();
+    if (!payment) throw new AppError('not_found');
+    await enqueue(tx, closePages, { invoiceId: payment.invoiceId }, { orgId: ctx.org.id });
+    await audit({
+      action: 'payment.voided',
+      entity: { type: 'invoice', id: payment.invoiceId, label: payment.number },
+      changes: { reason: { to: input.reason } }
+    });
+  }
+);
 
 export const sendInvoice = defineAction(
   { permission: 'invoices.issue', input: z.object({ id: id(), channel: z.enum(['email', 'whatsapp']) }) },

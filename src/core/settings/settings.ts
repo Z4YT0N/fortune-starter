@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Tx } from '../db/client';
 import { changesBetween, type AuditEntry } from '../audit/audit';
@@ -32,6 +32,8 @@ export async function changeSettings<T extends z.ZodType<Record<string, unknown>
   value: z.output<T>,
   audit: (entry: AuditEntry) => Promise<void>
 ) {
+  // One change at a time, also while the row does not exist yet: the log has to show what each one replaced.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`settings:${orgId}:${area.key}`}, 0))`);
   const before = await readSettings(tx, orgId, area);
   await writeSettings(tx, orgId, area, value);
   await audit({ action: 'settings.updated', entity: { type: 'settings', label: area.key }, changes: changesBetween(before, value) });

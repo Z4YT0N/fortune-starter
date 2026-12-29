@@ -1,128 +1,107 @@
 import 'server-only';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { documentInput } from '@/core/documents/input';
 import type { Tx } from '@/core/db/client';
-import { currencyExponent, minorToDecimal, parseDecimal, percentOf, toMinor, toSafeNumber, multiply, type DocumentTotals } from '@/lib/money';
-import { invoiceLines, invoices, invoiceTaxes } from './schema';
+import { allocate, calculateDocument, currencyExponent, minorToDecimal, parseDecimal, toMinor, type TaxCategory, type TaxLeft } from '@/lib/money';
+import { invoiceLines, invoices } from './schema';
 import type { Invoice } from './service';
 
-/**
- * What is left of an invoice after its credit notes: the content of the credit note that closes it.
- *
- * Its amounts are subtracted, not calculated. Several credit notes that are each rounded correctly can differ from
- * the invoice by a halala: half of 0.08 plus 15% VAT, twice, is 0.10 and not 0.09. The last one takes exactly what
- * is left, so returning everything always ends at zero. The database knows the same rule: see `closes_invoice` in
- * guards.sql.
- */
-type Content = z.output<typeof documentInput>;
-export type Remainder = {
-  values: Pick<Content, 'discountType' | 'discountValue' | 'lines'>;
-  lineIds: string[];
-  amounts: DocumentTotals;
-};
+/** What earlier credit notes left of an invoice, for each VAT group. The database's own answer: see guards.sql. */
+export async function leftToCredit(tx: Tx, invoiceId: string): Promise<TaxLeft[]> {
+  const { rows } = await tx.execute<Record<keyof TaxLeft, string>>(sql`
+    select category, rate, reason_code as "reasonCode", taxable, tax, taxable_base as "taxableBase", tax_base as "taxBase"
+    from app.left_to_credit(${invoiceId})`);
+  return rows.map((row) => ({
+    category: row.category as TaxCategory,
+    rate: row.rate,
+    reasonCode: row.reasonCode,
+    taxable: Number(row.taxable),
+    tax: Number(row.tax),
+    taxableBase: Number(row.taxableBase),
+    taxBase: Number(row.taxBase)
+  }));
+}
 
-export async function remainderOf(tx: Tx, original: Invoice): Promise<Remainder | null> {
-  const notes = and(eq(invoices.originalInvoiceId, original.id), eq(invoices.status, 'issued'));
+type Content = Pick<z.output<typeof documentInput>, 'discountType' | 'discountValue' | 'lines'>;
+type Line = typeof invoiceLines.$inferSelect;
+
+/** The content of a credit note that returns everything that is left. Null when nothing is. */
+export async function restOf(tx: Tx, original: Invoice): Promise<(Content & { lineIds: string[] }) | null> {
+  const left = (await leftToCredit(tx, original.id)).filter((group) => group.taxable > 0);
+  if (!left.length) return null;
   const lines = await tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, original.id)).orderBy(invoiceLines.position);
-  const taxes = await tx.select().from(invoiceTaxes).where(eq(invoiceTaxes.invoiceId, original.id));
-  const doneLines = await tx.select({ line: invoiceLines }).from(invoiceLines).innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId)).where(notes);
-  const doneTaxes = await tx.select({ tax: invoiceTaxes }).from(invoiceTaxes).innerJoin(invoices, eq(invoices.id, invoiceTaxes.invoiceId)).where(notes);
+  const credited = await tx
+    .select({ lineId: invoiceLines.originalLineId, net: invoiceLines.net, quantity: invoiceLines.quantity })
+    .from(invoiceLines)
+    .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
+    .where(and(eq(invoices.originalInvoiceId, original.id), eq(invoices.status, 'issued')));
 
   const exponent = currencyExponent(original.currency);
-  const open: { id: string; values: Content['lines'][number]; net: number; discountAmount: number; taxAmount: number }[] = [];
-  for (const line of lines) {
-    const credited = doneLines.map((row) => row.line).filter((row) => row.originalLineId === line.id);
-    const net = line.net - credited.reduce((sum, row) => sum + row.net, 0);
-    if (net <= 0) continue;
-    const samePrice = credited.every((row) => row.unitPrice === line.unitPrice && row.discountPercent === line.discountPercent);
-    const quantity = credited.reduce((left, row) => left - toUnits(row.quantity), toUnits(line.quantity));
-    const common = {
-      productId: line.productId,
-      name: line.name,
-      nameEn: line.nameEn,
-      description: line.description,
-      unit: line.unit,
-      taxRateId: line.taxRateId
-    };
-    const taxAmount = toSafeNumber(percentOf(BigInt(net), parseDecimal(line.taxRate)));
-    if (samePrice && quantity > 0n) {
-      const values = { ...common, quantity: minorToDecimal(quantity, 4), unitPrice: line.unitPrice, discountPercent: line.discountPercent };
-      const gross = toSafeNumber(toMinor(multiply(parseDecimal(values.quantity), parseDecimal(values.unitPrice)), exponent));
-      open.push({ id: line.id, values, net, discountAmount: gross - net, taxAmount });
-    } else {
-      // Part of the price was credited, not part of the quantity: what is left is an amount.
-      open.push({
-        id: line.id,
-        values: { ...common, quantity: '1', unitPrice: minorToDecimal(net, exponent), discountPercent: '0' },
-        net,
-        discountAmount: 0,
-        taxAmount
-      });
-    }
-  }
-
-  const left = taxes
-    .map((tax) => {
-      const credited = doneTaxes
-        .map((row) => row.tax)
-        .filter((row) => row.category === tax.category && row.rate === tax.rate && row.reasonCode === tax.reasonCode);
-      const rest = (key: 'taxable' | 'tax' | 'taxableBase' | 'taxBase') => tax[key] - credited.reduce((sum, row) => sum + row[key], 0);
+  const units = (quantity: string) => toMinor(parseDecimal(quantity), QUANTITY_SCALE);
+  const open = lines
+    .map((line) => {
+      const notes = credited.filter((row) => row.lineId === line.id);
       return {
-        category: tax.category,
-        rate: tax.rate,
-        reasonCode: tax.reasonCode,
-        reason: tax.reason,
-        taxable: rest('taxable'),
-        tax: rest('tax'),
-        taxableBase: rest('taxableBase'),
-        taxBase: rest('taxBase')
+        line,
+        net: notes.reduce((net, row) => net - row.net, line.net),
+        quantity: notes.reduce((quantity, row) => quantity - units(row.quantity), units(line.quantity))
       };
     })
-    .filter((tax) => tax.taxable !== 0 || tax.tax !== 0 || tax.taxableBase !== 0 || tax.taxBase !== 0);
-  const total = (key: 'taxable' | 'tax' | 'taxableBase' | 'taxBase') => left.reduce((sum, tax) => sum + tax[key], 0);
+    .filter(({ net }) => net > 0);
 
-  const subtotal = open.reduce((sum, line) => sum + line.net, 0);
-  const discountTotal = subtotal - total('taxable');
-  // Nothing left, or credit notes with lines of their own that leave no sensible remainder.
-  if (!open.length || !left.length || discountTotal < 0) return null;
+  // First choice: the quantities that are left, with the price and the discounts of the invoice.
+  const discountTotal = open.reduce((sum, { net }) => sum + net, 0) - left.reduce((sum, group) => sum + group.taxable, 0);
+  const asInvoiced = {
+    discountType: original.discountType,
+    discountValue: original.discountType === 'percent' ? original.discountValue : minorToDecimal(discountTotal, exponent),
+    lines: open.map(({ line, quantity }) => ({
+      ...contentOf(line),
+      quantity: minorToDecimal(quantity, QUANTITY_SCALE),
+      unitPrice: line.unitPrice,
+      discountPercent: line.discountPercent
+    }))
+  };
+  if (open.every(({ quantity }) => quantity > 0n) && gives(left, { currency: original.currency, ...asInvoiced }, open))
+    return { ...asInvoiced, lineIds: open.map(({ line }) => line.id) };
+
+  // Part of a price was returned, or the parts were rounded: what is left is an amount and not a quantity.
+  const amounts = left
+    .flatMap((group) => {
+      const inGroup = <T extends { line: Line }>(rows: T[]) => rows.filter(({ line }) => sameGroup(groupOf(line), group));
+      const members = inGroup(open).length ? inGroup(open) : inGroup(lines.map((line) => ({ line, net: line.net })));
+      const parts = allocate(
+        BigInt(group.taxable),
+        members.map(({ net }) => BigInt(net))
+      );
+      return members.map(({ line }, index) => ({ line, amount: parts[index] }));
+    })
+    .filter(({ amount }) => amount > 0n)
+    .toSorted((a, b) => a.line.position - b.line.position);
   return {
-    values: {
-      discountType: original.discountType,
-      discountValue: original.discountType === 'percent' ? original.discountValue : minorToDecimal(discountTotal, exponent),
-      lines: open.map((line) => line.values)
-    },
-    lineIds: open.map((line) => line.id),
-    amounts: {
-      lines: open.map(({ net, discountAmount, taxAmount }) => ({ net, discountAmount, taxAmount })),
-      taxes: left,
-      subtotal,
-      discountTotal,
-      taxableTotal: total('taxable'),
-      taxTotal: total('tax'),
-      total: total('taxable') + total('tax'),
-      taxTotalBase: total('taxBase'),
-      totalBase: total('taxableBase') + total('taxBase')
-    }
+    discountType: 'percent',
+    discountValue: '0',
+    lines: amounts.map(({ line, amount }) => ({ ...contentOf(line), quantity: '1', unitPrice: minorToDecimal(amount, exponent), discountPercent: '0' })),
+    lineIds: amounts.map(({ line }) => line.id)
   };
 }
 
-/** Quantities have at most four decimals. */
-const toUnits = (quantity: string) => toMinor(parseDecimal(quantity), 4);
-const same = (a: string, b: string) => toMinor(parseDecimal(a), 8) === toMinor(parseDecimal(b), 8);
+/** Is the taxable amount of every VAT group exactly what is left of it? */
+function gives(left: TaxLeft[], content: Content & { currency: string }, open: { line: Line }[]) {
+  try {
+    const lines = content.lines.map((line, index) => ({ ...line, ...vatOf(open[index].line) }));
+    const groups = calculateDocument({ ...content, lines }).taxes.filter((group) => group.taxable > 0);
+    return groups.length === left.length && groups.every((group) => left.some((other) => sameGroup(group, other) && group.taxable === other.taxable));
+  } catch (error) {
+    // The discount that is left is larger than the lines, or below zero.
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
 
-/** Does the draft credit exactly what is left? */
-export const isRemainder = (values: Remainder['values'], rest: Remainder['values']) =>
-  values.discountType === rest.discountType &&
-  same(values.discountValue, rest.discountValue) &&
-  values.lines.length === rest.lines.length &&
-  values.lines.every((line, index) => {
-    const other = rest.lines[index];
-    return (
-      line.name === other.name &&
-      line.taxRateId === other.taxRateId &&
-      same(line.quantity, other.quantity) &&
-      same(line.unitPrice, other.unitPrice) &&
-      same(line.discountPercent, other.discountPercent)
-    );
-  });
+const QUANTITY_SCALE = 4;
+type Group = Pick<TaxLeft, 'category' | 'rate' | 'reasonCode'>;
+const groupOf = (line: Line): Group => ({ category: line.taxCategory, rate: line.taxRate, reasonCode: line.taxReasonCode ?? '' });
+const sameGroup = (a: Group, b: Group) => a.category === b.category && Number(a.rate) === Number(b.rate) && a.reasonCode === b.reasonCode;
+const vatOf = ({ taxRate, taxCategory, taxReasonCode, taxReason }: Line) => ({ taxRate, taxCategory, taxReasonCode, taxReason });
+const contentOf = ({ productId, name, nameEn, description, unit, taxRateId }: Line) => ({ productId, name, nameEn, description, unit, taxRateId });

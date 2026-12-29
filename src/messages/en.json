@@ -688,7 +688,9 @@
     "nothing_due": "Nothing is due on this invoice.",
     "quotation_locked": "The quotation cannot be changed in its current state.",
     "quotation_not_accepted": "Mark the quotation as accepted before turning it into an invoice.",
-    "exchange_rate_missing": "Enter the exchange rate to the currency of the books."
+    "exchange_rate_missing": "Enter the exchange rate to the currency of the books.",
+    "payment_page_busy": "The payment link is being made. Try again in a moment.",
+    "credit_outdated": "Another credit note for this invoice was issued after this draft was saved. Open the draft, save it again, then issue it."
   },
   "dev": {
     "outbox": "Local messages",

@@ -1,7 +1,7 @@
 import 'server-only';
 import { inArray } from 'drizzle-orm';
 import type { z } from 'zod';
-import { calculateDocument, currencyExponent, type DocumentTotals } from '@/lib/money';
+import { calculateDocument, currencyExponent, trimDecimal, type DocumentTotals, type TaxLeft } from '@/lib/money';
 import type { Tx } from '../db/client';
 import { AppError } from '../errors';
 import type { documentInput } from './input';
@@ -35,13 +35,13 @@ const rows = (values: Values, rates: Map<string, Rate>, results: DocumentTotals[
 
 /**
  * Turns typed values into the rows to store. Rates come from the database, amounts from the calculator. A
- * credit note passes `rates` of its invoice, because it returns the VAT that was charged then.
+ * credit note passes the rates of its invoice, because it returns the VAT that was charged then, and what is left of it.
  */
 export async function priceDocument(
   tx: Tx,
   values: Values,
   base: { currency: string; exchangeRate: string },
-  fixed: Map<string, Rate> = new Map()
+  credit?: { rates: Map<string, Rate>; left: TaxLeft[] }
 ): Promise<Priced> {
   const found = await tx
     .select()
@@ -52,9 +52,9 @@ export async function priceDocument(
         values.lines.map((line) => line.taxRateId)
       )
     );
-  const rates = new Map<string, Rate>([...found.map((rate) => [rate.id, rate] as const), ...fixed]);
+  const rates = new Map<string, Rate>([...found.map((rate) => [rate.id, rate] as const), ...(credit?.rates ?? [])]);
   if (values.lines.some((line) => !rates.has(line.taxRateId))) throw new AppError('tax_rate_missing');
-  if (values.discountType === 'amount' && (values.discountValue.split('.')[1] ?? '').length > currencyExponent(values.currency)) {
+  if (values.discountType === 'amount' && (trimDecimal(values.discountValue).split('.')[1] ?? '').length > currencyExponent(values.currency)) {
     throw new AppError('invalid_input', {}, { discountValue: 'decimals' });
   }
   try {
@@ -62,6 +62,7 @@ export async function priceDocument(
       currency: values.currency,
       baseCurrency: base.currency,
       exchangeRate: base.exchangeRate,
+      left: credit?.left,
       discountType: values.discountType,
       discountValue: values.discountValue,
       lines: values.lines.map((line) => {

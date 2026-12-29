@@ -185,6 +185,24 @@ as $$ select case when currency in ('KWD', 'BHD', 'OMR', 'JOD', 'TND', 'IQD', 'L
 grant execute on function app.currency_exponent(text) to app_user;
 --> statement-breakpoint
 
+-- What issued credit notes left of an invoice, for each VAT group. Obeys the row-level security of whoever asks.
+create function app.left_to_credit(invoice uuid)
+returns table (category text, rate numeric, reason_code text, taxable bigint, tax bigint, taxable_base bigint, tax_base bigint)
+language sql stable set search_path = ''
+as $$
+  select o.category, o.rate, o.reason_code,
+    (o.taxable - coalesce(sum(x.taxable), 0))::bigint, (o.tax - coalesce(sum(x.tax), 0))::bigint,
+    (o.taxable_base - coalesce(sum(x.taxable_base), 0))::bigint, (o.tax_base - coalesce(sum(x.tax_base), 0))::bigint
+  from public.invoice_taxes o
+  left join (public.invoice_taxes x join public.invoices n on n.id = x.invoice_id and n.status = 'issued' and n.original_invoice_id = invoice)
+    on x.category = o.category and x.rate = o.rate and x.reason_code = o.reason_code
+  where o.invoice_id = invoice
+  group by o.category, o.rate, o.reason_code, o.taxable, o.tax, o.taxable_base, o.tax_base
+$$;
+--> statement-breakpoint
+grant execute on function app.left_to_credit(uuid) to app_user;
+--> statement-breakpoint
+
 -- Raises `totals_mismatch` unless the lines, tax groups and totals of an invoice agree.
 create function app.check_invoice_totals(inv public.invoices) returns void language plpgsql security definer set search_path = ''
 as $$
@@ -203,11 +221,11 @@ begin
     or inv.discount_total <> (case when inv.discount_type = 'percent' then round(inv.subtotal * inv.discount_value / 100) else round(inv.discount_value * minor) end)
     or inv.taxable_total <> inv.subtotal - inv.discount_total
     or inv.total <> inv.taxable_total + inv.tax_total
-    or inv.total_base <> round(inv.taxable_total * to_base) + inv.tax_total_base
   then perform app.fail('totals_mismatch'); end if;
 
   -- Every group of lines has one tax row with its share of the discount, and its VAT is the rounded product of
-  -- taxable amount and rate.
+  -- taxable amount and rate. On a credit note it is what is left of the invoice's VAT, less the VAT of what is left
+  -- afterwards: rule 5 in calculate.ts.
   select count(*) into bad
   from (
     -- The discount by largest remainder, a tie to the group that comes first: allocate() in calculate.ts.
@@ -218,11 +236,14 @@ begin
   ) g
   full join (select * from public.invoice_taxes x where x.invoice_id = inv.id) t
     on t.category = g.tax_category and t.rate = g.tax_rate and t.reason_code = g.reason_code
+  left join app.left_to_credit(inv.original_invoice_id) r on r.category = t.category and r.rate = t.rate and r.reason_code = t.reason_code
   where g.net is null or t.taxable is null
     or t.taxable <> g.net - g.discount
-    or t.tax <> round(t.taxable * t.rate / 100)
-    or abs(t.taxable_base - t.taxable * to_base) >= 2
-    or t.tax_base <> round(t.tax * to_base);
+    or t.tax <> coalesce(r.tax - round((r.taxable - t.taxable) * t.rate / 100), round(t.taxable * t.rate / 100))
+    or t.taxable_base <> coalesce(r.taxable_base - round((r.taxable - t.taxable) * to_base), round(t.taxable * to_base))
+    or t.tax_base <> coalesce(r.tax_base - round((r.tax - t.tax) * to_base), round(t.tax * to_base));
+  -- Another credit note was issued after this one was saved.
+  if bad > 0 and inv.kind = 'credit_note' then perform app.fail('credit_outdated'); end if;
   if bad > 0 or (select sum(t.taxable) <> inv.taxable_total or sum(t.tax) <> inv.tax_total or sum(t.tax_base) <> inv.tax_total_base
                  or sum(t.taxable_base) <> inv.total_base - inv.tax_total_base
                  from public.invoice_taxes t where t.invoice_id = inv.id)
@@ -233,34 +254,6 @@ end $$;
 -- src/modules/invoicing/guards.sql
 -- Row locks are FOR NO KEY UPDATE: strong enough to serialise, and compatible with the lock a foreign
 -- key check takes, so two credit notes for one invoice wait for each other instead of deadlocking.
-
--- True when a credit note takes exactly what earlier ones left of its invoice, group by group. Such a note may differ
--- from the usual rounding by a unit, because it has to end at zero: see credit.ts. Its lines still have to add up.
-create function app.closes_invoice(note public.invoices) returns boolean language sql stable security definer set search_path = ''
-as $$
-  select not exists (
-    select 1
-    from (select o.category, o.rate, o.reason_code,
-            o.taxable - coalesce(sum(x.taxable), 0) as taxable, o.tax - coalesce(sum(x.tax), 0) as tax,
-            o.taxable_base - coalesce(sum(x.taxable_base), 0) as taxable_base, o.tax_base - coalesce(sum(x.tax_base), 0) as tax_base
-          from public.invoice_taxes o
-          left join (public.invoice_taxes x join public.invoices n on n.id = x.invoice_id and n.status = 'issued' and n.original_invoice_id = note.original_invoice_id)
-            on x.category = o.category and x.rate = o.rate and x.reason_code = o.reason_code
-          where o.invoice_id = note.original_invoice_id
-          group by o.category, o.rate, o.reason_code, o.taxable, o.tax, o.taxable_base, o.tax_base) rest
-    full join (select * from public.invoice_taxes t where t.invoice_id = note.id) mine
-      on mine.category = rest.category and mine.rate = rest.rate and mine.reason_code = rest.reason_code
-    where coalesce(mine.taxable, 0) <> coalesce(rest.taxable, 0) or coalesce(mine.tax, 0) <> coalesce(rest.tax, 0)
-      or coalesce(mine.taxable_base, 0) <> coalesce(rest.taxable_base, 0) or coalesce(mine.tax_base, 0) <> coalesce(rest.tax_base, 0)
-  )
-  and (select count(*) > 0 and sum(l.net) = note.subtotal and bool_and(l.net = round(l.quantity * l.unit_price * power(10::numeric, app.currency_exponent(note.currency))) - l.discount_amount)
-       from public.invoice_lines l where l.invoice_id = note.id)
-  and (select sum(t.taxable) = note.taxable_total and sum(t.tax) = note.tax_total and sum(t.tax_base) = note.tax_total_base
-         and sum(t.taxable_base) + sum(t.tax_base) = note.total_base
-       from public.invoice_taxes t where t.invoice_id = note.id)
-  and note.subtotal - note.discount_total = note.taxable_total and note.taxable_total + note.tax_total = note.total
-$$;
---> statement-breakpoint
 
 -- Life of an invoice or credit note: inserted as a draft, issued once, then frozen.
 create function app.guard_invoice() returns trigger language plpgsql security definer set search_path = ''
@@ -292,7 +285,8 @@ begin
   if not app.can(case when new.kind = 'credit_note' then 'invoices.credit' else 'invoices.issue' end) then
     perform app.fail('forbidden');
   end if;
-  select * into org from public.organisations o where o.id = new.org_id;
+  -- Shared with other documents being issued, but not with a change of the currency of the books.
+  select * into org from public.organisations o where o.id = new.org_id for share;
   -- The application signs the QR with the transaction's own clock, so an issue time cannot be chosen.
   if new.issued_at is distinct from date_trunc('second', now()) then perform app.fail('issue_time_invalid'); end if;
   if new.base_currency <> org.base_currency then perform app.fail('totals_mismatch'); end if;
@@ -306,29 +300,19 @@ begin
   if coalesce(new.buyer ->> 'name', '') = ''
     or (new.tax_type = 'standard' and (coalesce(new.buyer ->> 'street', '') = '' or coalesce(new.buyer ->> 'city', '') = ''))
   then perform app.fail('buyer_incomplete'); end if;
-  if new.kind = 'invoice' then
-    perform app.check_invoice_totals(new);
-  else
+  if new.kind = 'credit_note' then
     -- Locks the invoice, so credit notes and payments for it are settled one at a time.
     select * into original from public.invoices i where i.org_id = new.org_id and i.id = new.original_invoice_id for no key update;
-    if not coalesce(app.closes_invoice(new), false) then perform app.check_invoice_totals(new); end if;
     if original.kind <> 'invoice' or original.status <> 'issued' or original.currency <> new.currency
       or original.customer_id <> new.customer_id or original.exchange_rate <> new.exchange_rate then perform app.fail('credit_invalid'); end if;
     if coalesce(new.credit_reason, '') = '' then perform app.fail('credit_reason_missing'); end if;
     if exists (
-      select 1
-      from public.invoice_taxes mine
-      left join public.invoice_taxes o on o.invoice_id = original.id and o.category = mine.category and o.rate = mine.rate and o.reason_code = mine.reason_code
-      left join lateral (
-        select sum(x.taxable) as taxable, sum(x.tax) as tax from public.invoice_taxes x
-        join public.invoices n on n.id = x.invoice_id
-        where n.original_invoice_id = original.id and n.status = 'issued'
-          and x.category = mine.category and x.rate = mine.rate and x.reason_code = mine.reason_code
-      ) done on true
-      where mine.invoice_id = new.id
-        and (o.taxable is null or mine.taxable + coalesce(done.taxable, 0) > o.taxable or mine.tax + coalesce(done.tax, 0) > o.tax)
+      select 1 from public.invoice_taxes mine
+      left join app.left_to_credit(original.id) r on r.category = mine.category and r.rate = mine.rate and r.reason_code = mine.reason_code
+      where mine.invoice_id = new.id and (r.taxable is null or mine.taxable > r.taxable)
     ) then perform app.fail('credit_exceeds_invoice'); end if;
   end if;
+  perform app.check_invoice_totals(new);
 
   select * into taken from app.take_number(new.org_id, new.kind, case when new.kind = 'credit_note' then 'CN-' else 'INV-' end);
   new.seq := taken.seq;

@@ -1,11 +1,13 @@
 import 'server-only';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, lt } from 'drizzle-orm';
+import { z } from 'zod';
 import { env } from '@/config/env';
 import { audit } from '@/core/audit/audit';
 import { withOrg, type Context } from '@/core/context/context';
 import { withContext, type Tx } from '@/core/db/client';
 import { AppError } from '@/core/errors';
 import { paymentGateway } from '@/core/integrations/payments';
+import { defineJob, enqueue } from '@/core/jobs/jobs';
 import { log } from '@/core/log';
 import { notifyHolders } from '@/core/notifications/notify';
 import { formatAmount } from '@/lib/money';
@@ -19,48 +21,73 @@ export async function balanceOf(tx: Tx, invoiceId: string) {
   return row ?? null;
 }
 
-/** Opens a page where the customer pays what is still due. An open page for the same amount is reused. */
+/**
+ * Opens a page where the customer pays what is still due. An open page for the same amount is reused. The row is
+ * reserved first and filled in once the gateway has answered, so two people who ask at once cannot open two pages.
+ */
 export async function openPaymentPage(ctx: Context, invoiceId: string): Promise<string> {
   const gateway = paymentGateway();
   if (!gateway) throw new AppError('online_payment_off');
-  const { invoice, due, open } = await withOrg(ctx, async (tx) => {
-    const row = await invoiceById(tx, invoiceId);
-    if (!row) throw new AppError('not_found');
-    const balance = await balanceOf(tx, invoiceId);
-    if (!balance || balance.balance <= 0) throw new AppError('nothing_due');
-    const same = and(
-      eq(paymentLinks.invoiceId, invoiceId),
-      eq(paymentLinks.status, 'open'),
-      eq(paymentLinks.gateway, gateway.name),
-      eq(paymentLinks.amount, balance.balance)
-    );
-    return { invoice: row, due: balance.balance, open: (await tx.select().from(paymentLinks).where(same))[0] };
-  });
-  if (open) return open.url;
   await closeStalePages(ctx.org.id, invoiceId);
 
-  const id = crypto.randomUUID();
-  const page = await gateway.createPage({
-    amount: due,
-    currency: invoice.currency,
-    description: `${ctx.org.name} - ${invoice.number}`,
-    returnUrl: `${env().APP_URL}/pay/thanks`,
-    notifyUrl: `${env().APP_URL}/api/webhooks/payments/${ctx.org.id}/${id}`
+  const reserved = await withOrg(ctx, async (tx) => {
+    const invoice = await invoiceById(tx, invoiceId);
+    if (!invoice) throw new AppError('not_found');
+    const due = (await balanceOf(tx, invoiceId))?.balance ?? 0;
+    if (due <= 0) throw new AppError('nothing_due');
+    // Left behind by a server that stopped in the middle.
+    const abandoned = and(
+      eq(paymentLinks.invoiceId, invoiceId),
+      eq(paymentLinks.status, 'creating'),
+      lt(paymentLinks.createdAt, new Date(Date.now() - 60_000))
+    );
+    await tx.update(paymentLinks).set({ status: 'closed' }).where(abandoned);
+    const [link] = await tx
+      .insert(paymentLinks)
+      .values({ orgId: ctx.org.id, invoiceId, gateway: gateway.name, amount: due, currency: invoice.currency, createdBy: ctx.user.id })
+      .onConflictDoNothing()
+      .returning();
+    if (link) return { link, invoice };
+    const same = and(
+      eq(paymentLinks.invoiceId, invoiceId),
+      eq(paymentLinks.gateway, gateway.name),
+      eq(paymentLinks.amount, due),
+      eq(paymentLinks.status, 'open')
+    );
+    const [open] = await tx.select().from(paymentLinks).where(same);
+    if (!open) throw new AppError('payment_page_busy');
+    return { url: open.url! };
   });
-  // If the balance changed while the page was made, the payment will not fit and a person is told: see below.
-  await withOrg(ctx, (tx) =>
-    tx.insert(paymentLinks).values({
-      id,
-      orgId: ctx.org.id,
-      invoiceId,
-      gateway: gateway.name,
-      gatewayRef: page.ref,
-      url: page.url,
-      amount: due,
-      currency: invoice.currency,
-      createdBy: ctx.user.id
-    })
-  );
+  if (reserved.url !== undefined) return reserved.url;
+
+  const { link, invoice } = reserved;
+  const save = (values: Partial<typeof paymentLinks.$inferInsert>) =>
+    withOrg(ctx, async (tx) => {
+      await tx.update(paymentLinks).set(values).where(eq(paymentLinks.id, link.id));
+    });
+  let page;
+  try {
+    page = await gateway.createPage({
+      amount: link.amount,
+      currency: link.currency,
+      description: `${ctx.org.name} - ${invoice.number}`,
+      returnUrl: `${env().APP_URL}/pay/thanks`,
+      notifyUrl: `${env().APP_URL}/api/webhooks/payments/${ctx.org.id}/${link.id}`
+    });
+  } catch (error) {
+    await save({ status: 'closed' });
+    throw error;
+  }
+  await save({ status: 'open', gatewayRef: page.ref, url: page.url });
+
+  // Asked after the page is visible to others: a payment recorded before this moment is seen here, and one recorded
+  // later closes the page itself.
+  const current = await withOrg(ctx, async (tx) => {
+    if ((await balanceOf(tx, invoiceId))?.balance === link.amount) return true;
+    await enqueue(tx, closePages, { invoiceId }, { orgId: ctx.org.id });
+    return false;
+  });
+  if (!current) throw new AppError('changed_meanwhile');
   return page.url;
 }
 
@@ -74,8 +101,8 @@ export async function syncPaymentPage(orgId: string, linkId: string) {
   const [link] = await withContext(system, (tx) => tx.select().from(paymentLinks).where(eq(paymentLinks.id, linkId)));
   const gateway = paymentGateway();
   if (!link || link.status !== 'open' || gateway?.name !== link.gateway) return;
-  const status = await gateway.status(link.gatewayRef);
-  if (status.state === 'open') return;
+  const status = await gateway.status(link.gatewayRef!);
+  if (status.state === 'open' && !status.payments.length) return;
 
   await withContext(system, async (tx) => {
     const invoice = await lockInvoice(tx, link.invoiceId);
@@ -126,6 +153,7 @@ export async function syncPaymentPage(orgId: string, linkId: string) {
         })
         .returning();
       await tx.insert(gatewayReceipts).values({ ...receipt, paymentId: payment.id });
+      await enqueue(tx, closePages, { invoiceId: invoice.id }, { orgId });
       await audit(
         tx,
         { orgId, userName: link.gateway },
@@ -141,7 +169,7 @@ export async function syncPaymentPage(orgId: string, linkId: string) {
         href: `/invoices/${invoice.id}`
       });
     }
-    await tx.update(paymentLinks).set({ status: status.state }).where(eq(paymentLinks.id, link.id));
+    if (status.state !== 'open') await tx.update(paymentLinks).set({ status: status.state }).where(eq(paymentLinks.id, link.id));
   });
 }
 
@@ -164,7 +192,7 @@ export async function closeStalePages(orgId: string, invoiceId: string) {
   for (const link of await openPages()) await syncPaymentPage(orgId, link.id);
   for (const link of await openPages()) {
     if (gateway?.name !== link.gateway) continue;
-    await gateway.cancelPage(link.gatewayRef);
+    await gateway.cancelPage(link.gatewayRef!);
     await withContext(system, (tx) =>
       tx
         .update(paymentLinks)
@@ -173,3 +201,10 @@ export async function closeStalePages(orgId: string, invoiceId: string) {
     );
   }
 }
+
+/** Added in the same transaction as every change of the amount due. */
+export const closePages = defineJob({
+  type: 'invoicing.close_pages',
+  payload: z.object({ invoiceId: z.uuid() }),
+  run: ({ payload, orgId }) => closeStalePages(orgId!, payload.invoiceId)
+});

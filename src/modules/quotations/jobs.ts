@@ -23,15 +23,20 @@ export const emailQuotation = defineJob({
   maxAttempts: 6,
   payload: z.object({ quotationId: z.uuid() }),
   async run({ payload, orgId }) {
-    const { org, quotation, to, document } = await withContext({ system: true, orgId: orgId! }, async (tx) => {
-      const row = await quotationById(tx, payload.quotationId);
-      return {
-        org: (await tx.select().from(organisations).where(eq(organisations.id, orgId!)))[0],
-        quotation: row,
-        to: row && (await contactOf(tx, row)).email,
-        document: await renderSource(tx, orgId!, 'quotation', payload.quotationId, { inlineFonts: true })
-      };
-    });
+    const { org, quotation, to, document } = await withContext(
+      { system: true, orgId: orgId! },
+      async (tx) => {
+        const row = await quotationById(tx, payload.quotationId);
+        return {
+          org: (await tx.select().from(organisations).where(eq(organisations.id, orgId!)))[0],
+          quotation: row,
+          to: row && (await contactOf(tx, row)).email,
+          document: await renderSource(tx, orgId!, 'quotation', payload.quotationId, { inlineFonts: true, shared: true })
+        };
+      },
+      { snapshot: true }
+    );
+    // No document: somebody edited the quotation meanwhile, and the new version has not been sent.
     if (!quotation || !to || !document) return;
     const locale = isLocale(org.defaultLocale) ? org.defaultLocale : 'ar';
     const t = createTranslator({ locale, messages: await loadMessages(locale), namespace: 'quotations.message' });

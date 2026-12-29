@@ -67,7 +67,12 @@ describe('a credit note', () => {
 
 describe('returning an invoice in parts', () => {
   /** Issues a credit note with the given content, or for everything that is left. */
-  const credit = (shop: Company, originalId: string, line?: { quantity: string; unitPrice?: string }) =>
+  const credit = (
+    shop: Company,
+    originalId: string,
+    line?: { quantity: string; unitPrice?: string },
+    discount: { discountType?: 'percent' | 'amount'; discountValue?: string } = {}
+  ) =>
     as(shop, async (tx) => {
       const id = await draftCreditNote(tx, shop.ctx, originalId);
       const reason = { creditReasonCode: 'returned', creditReason: 'إرجاع' } as const;
@@ -75,7 +80,11 @@ describe('returning an invoice in parts', () => {
         const original = (await invoiceById(tx, originalId))!;
         const [first] = await tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, originalId));
         const lines = [{ ...shop.document().lines[0], unitPrice: first.unitPrice, ...line }];
-        const values = invoiceInput.parse({ ...shop.document({ currency: original.currency, lines }), exchangeRate: original.exchangeRate, ...reason });
+        const values = invoiceInput.parse({
+          ...shop.document({ currency: original.currency, lines, ...discount }),
+          exchangeRate: original.exchangeRate,
+          ...reason
+        });
         await saveDraft(tx, shop.ctx, values, { id });
       } else await tx.update(invoices).set(reason).where(eq(invoices.id, id));
       return issueInvoice(tx, shop.ctx, id);
@@ -86,8 +95,8 @@ describe('returning an invoice in parts', () => {
     // Half of 0.08 is 0.04, plus 0.006 VAT, rounded to 0.01: twice that is a halala more than the invoice.
     const small = await invoice(co, { lines: line('2', '0.04') });
     expect(small.total).toBe(9);
-    expect((await credit(co, small.id, { quantity: '1' })).total).toBe(5);
-    expect((await credit(co, small.id)).total).toBe(4);
+    expect((await credit(co, small.id, { quantity: '1' })).total).toBe(4);
+    expect((await credit(co, small.id)).total).toBe(5);
     expect(await balance(co, small.id)).toMatchObject({ balance: 0, paymentStatus: 'credited' });
 
     const thirds = await invoice(co, { lines: line('3', '33.33') });
@@ -102,6 +111,89 @@ describe('returning an invoice in parts', () => {
     const notes = [await credit(co, dollars.id, { quantity: '1' }), await credit(co, dollars.id, { quantity: '1' }), await credit(co, dollars.id)];
     for (const key of ['total', 'taxTotal', 'totalBase', 'taxTotalBase'] as const)
       expect([key, notes.reduce((sum, note) => sum + note[key], 0)]).toEqual([key, dollars[key]]);
+  });
+
+  it('ends at zero when the parts of a small price were rounded, and when only a discount is left', async () => {
+    // 2 x 0.014 is 0.03, one of them is 0.01: what is left is 0.02, which is not the price of one.
+    const tiny = await invoice(co, { lines: line('2', '0.014') });
+    await credit(co, tiny.id, { quantity: '1' });
+    const rest = await credit(co, tiny.id);
+    expect(rest.subtotal).toBe(2);
+    expect(await balance(co, tiny.id)).toMatchObject({ balance: 0 });
+
+    // The whole line was returned with a discount of 10: 10 are left, and no line.
+    const { id } = await invoice(co, { lines: line('1', '100') });
+    await credit(co, id, { quantity: '1' }, { discountType: 'amount', discountValue: '10' });
+    expect((await credit(co, id)).taxableTotal).toBe(1000);
+    expect(await balance(co, id)).toMatchObject({ balance: 0 });
+
+    // More of the discount is left than the line is worth.
+    const reduced = await invoice(co, { lines: line('10', '1'), discountType: 'amount', discountValue: '5' });
+    await credit(co, reduced.id, { quantity: '9', unitPrice: '0.10' });
+    expect((await credit(co, reduced.id)).taxableTotal).toBe(410);
+    expect(await balance(co, reduced.id)).toMatchObject({ balance: 0 });
+  });
+
+  it('ends at zero for any invoice and any parts', async () => {
+    let seed = 7;
+    const random = (max: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % max;
+    for (let round = 0; round < 15; round++) {
+      const lines = Array.from({ length: 1 + random(3) }, () => ({
+        ...co.document().lines[0],
+        quantity: `${1 + random(4)}.${random(100)}`,
+        unitPrice: `${random(40)}.${1 + random(999)}`,
+        discountPercent: `${random(3) * 7}.5`,
+        taxRateId: random(3) === 0 ? co.zero : co.rate
+      }));
+      const foreign = random(2) === 0;
+      const made = await invoice(co, {
+        lines,
+        discountValue: `${random(20)}.5`,
+        ...(foreign ? { currency: 'USD', exchangeRate: '3.7513' } : {})
+      });
+      const notes = [];
+      for (let part = 0; part < 2; part++) {
+        // Changes the proposal for everything that is left into a part of it.
+        notes.push(
+          await as(co, async (tx) => {
+            const id = await draftCreditNote(tx, co.ctx, made.id);
+            const draft = (await invoiceById(tx, id))!;
+            const rows = await tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, id));
+            const part = rows
+              .slice(0, 1)
+              .map((row) => ({ ...row, quantity: String(Math.ceil(Number(row.quantity) * 5000) / 10_000), unitPrice: row.unitPrice }));
+            const reason = { creditReasonCode: 'returned', creditReason: 'إرجاع' } as const;
+            await saveDraft(tx, co.ctx, invoiceInput.parse({ ...draft, ...reason, discountType: 'percent', discountValue: '10', lines: part }), { id });
+            return issueInvoice(tx, co.ctx, id);
+          }).catch((error) => {
+            // Half of the smallest amount rounds up to all of it, or to more than is left of the group.
+            expect(String(error.cause ?? error)).toMatch(/credit_exceeds_invoice|credit_nothing_left/);
+            return null;
+          })
+        );
+      }
+      notes.push(await credit(co, made.id).catch(() => null));
+      for (const key of ['total', 'taxTotal', 'totalBase', 'taxTotalBase'] as const)
+        expect([round, key, notes.reduce((sum, note) => sum + (note?.[key] ?? 0), 0)]).toEqual([round, key, made[key]]);
+    }
+  });
+
+  it('is not issued with an amount nobody has seen: another credit note came first, so it has to be saved again', async () => {
+    const { id, total } = await invoice(co, { lines: line('2', '0.04') });
+    const reason = { creditReasonCode: 'returned', creditReason: 'إرجاع' } as const;
+    const values = invoiceInput.parse({ ...co.document({ lines: line('1', '0.04') }), exchangeRate: '1', ...reason });
+    const early = await as(co, async (tx) => {
+      const draft = await draftCreditNote(tx, co.ctx, id);
+      await saveDraft(tx, co.ctx, values, { id: draft });
+      return draft;
+    });
+    const first = await credit(co, id, { quantity: '1' });
+    const again = () => as(co, (tx) => issueInvoice(tx, co.ctx, early));
+    await expectCode(again(), 'credit_outdated');
+    await as(co, (tx) => saveDraft(tx, co.ctx, values, { id: early }));
+    const second = await again();
+    expect(first.total + second.total).toBe(total);
+    expect(await balance(co, id)).toMatchObject({ balance: 0 });
   });
 
   it('works when part of the price was returned instead of part of the quantity', async () => {
@@ -150,12 +242,23 @@ describe('online payment', () => {
     { status: string; amount: number; currency: string; payments: { id: string; status: string; amount: number; currency: string }[] }
   >();
   const requests: { method?: string; authorization?: string; body: Record<string, unknown> }[] = [];
+  /** What happens in the office while the gateway makes a page. */
+  let whileCreating = async () => {};
   beforeAll(async () => {
     server = createServer(async (request, response) => {
       let text = '';
       for await (const chunk of request) text += String(chunk);
       requests.push({ method: request.method, authorization: request.headers.authorization, body: text ? JSON.parse(text) : {} });
       if (request.method === 'POST') {
+        const down = await whileCreating().then(
+          () => false,
+          () => true
+        );
+        if (down) {
+          response.statusCode = 503;
+          response.end('down');
+          return;
+        }
         const id = randomUUID();
         const { amount, currency } = JSON.parse(text);
         pages.set(id, { status: 'initiated', amount, currency, payments: [] });
@@ -188,7 +291,7 @@ describe('online payment', () => {
   const open = async (id: string) => {
     await openPaymentPage(co.ctx, id);
     const [link] = await as(co, (tx) => tx.select().from(paymentLinks).where(eq(paymentLinks.invoiceId, id)));
-    return link;
+    return { ...link, gatewayRef: link.gatewayRef! };
   };
   const pay = (ref: string, amount: number) => {
     const page = pages.get(ref)!;
@@ -242,6 +345,45 @@ describe('online payment', () => {
     const told = await as(co, (tx) => tx.select().from(notifications).where(eq(notifications.type, 'payment_unmatched')));
     expect(told).toHaveLength(1);
     expect(told[0].href).toBe(`/invoices/${id}`);
+  });
+
+  it('gives two people who ask at the same moment one page', async () => {
+    const { id } = await invoice(co);
+    const before = pages.size;
+    const answers = await Promise.allSettled([1, 2, 3].map(() => openPaymentPage(co.ctx, id)));
+    expect(pages.size).toBe(before + 1);
+    const urls = answers.flatMap((answer) => (answer.status === 'fulfilled' ? [answer.value] : []));
+    expect(new Set(urls).size).toBe(1);
+    for (const answer of answers) if (answer.status === 'rejected') expect(answer.reason).toMatchObject({ code: 'payment_page_busy' });
+    expect(await openPaymentPage(co.ctx, id)).toBe(urls[0]);
+  });
+
+  it('does not hand out a page when the amount due changed while it was made', async () => {
+    const { id, total } = await invoice(co);
+    whileCreating = async () => {
+      await as(co, (tx) => tx.insert(payments).values({ orgId: co.orgId, invoiceId: id, amount: 4000, currency: 'SAR', method: 'cash', paidOn: today }));
+      await closeStalePages(co.orgId, id);
+    };
+    await expect(openPaymentPage(co.ctx, id)).rejects.toMatchObject({ code: 'changed_meanwhile' });
+    whileCreating = async () => {};
+    await openPaymentPage(co.ctx, id);
+    const links = await as(co, (tx) => tx.select().from(paymentLinks).where(eq(paymentLinks.invoiceId, id)));
+    expect(new Map(links.map((row) => [row.amount, row.status]))).toEqual(
+      new Map([
+        [total, 'closed'],
+        [total - 4000, 'open']
+      ])
+    );
+  });
+
+  it('can be tried again after the gateway failed', async () => {
+    const { id } = await invoice(co);
+    whileCreating = async () => {
+      throw new Error('down');
+    };
+    await expect(openPaymentPage(co.ctx, id)).rejects.toThrow('Moyasar answered 503');
+    whileCreating = async () => {};
+    expect(await openPaymentPage(co.ctx, id)).toMatch(/^https:\/\/pay\.example/);
   });
 
   it('closes a page that asks for more than what is due now', async () => {

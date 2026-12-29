@@ -150,5 +150,21 @@ describe('accounts', () => {
     await again.open('/audit');
     await again.see('فعّل التحقق بخطوتين');
     await again.close();
+
+    // Nobody can make a device skip the second step, also not with a request of their own.
+    const sly = await person(browser);
+    await sly.signIn('manager@ofoq.example');
+    await sly.see('رمز التحقق');
+    const status = await sly.page.evaluate((code) => {
+      const headers = { 'content-type': 'application/json' };
+      return fetch('/api/auth/two-factor/verify-backup-code', { method: 'POST', headers, body: JSON.stringify({ code, trustDevice: true }) }).then(
+        (r) => r.status
+      );
+    }, codes[1]);
+    expect(status).toBe(200);
+    await sly.page.evaluate(() => fetch('/api/auth/sign-out', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }));
+    await sly.signIn('manager@ofoq.example');
+    await sly.see('رمز التحقق');
+    await sly.close();
   });
 });

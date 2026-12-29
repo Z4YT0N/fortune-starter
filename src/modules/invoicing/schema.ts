@@ -1,5 +1,22 @@
 import { sql } from 'drizzle-orm';
-import { bigint, char, check, date, foreignKey, index, jsonb, numeric, pgTable, pgView, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  char,
+  check,
+  date,
+  foreignKey,
+  index,
+  jsonb,
+  numeric,
+  pgTable,
+  pgView,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid
+} from 'drizzle-orm/pg-core';
 import { createdAt, id, money, orgId, updatedAt } from '../../core/db/columns';
 import { can, isSystem, tenantPolicies } from '../../core/db/rls';
 import { documentColumns, lineColumns, type BankDetails, type Party } from '../../core/documents/columns';
@@ -199,18 +216,24 @@ export const paymentLinks = pgTable(
     orgId: orgId().references(() => organisations.id),
     invoiceId: uuid('invoice_id').notNull(),
     gateway: text('gateway').notNull(),
-    gatewayRef: text('gateway_ref').notNull(),
-    url: text('url').notNull(),
+    /** Both are known once the gateway has answered. */
+    gatewayRef: text('gateway_ref'),
+    url: text('url'),
     amount: money('amount').notNull(),
     currency: char('currency', { length: 3 }).notNull(),
-    status: text('status', { enum: ['open', 'paid', 'closed'] })
+    status: text('status', { enum: ['creating', 'open', 'paid', 'closed'] })
       .notNull()
-      .default('open'),
+      .default('creating'),
     createdBy: uuid('created_by'),
     createdAt: createdAt()
   },
   (t) => [
     unique('payment_links_ref_key').on(t.gateway, t.gatewayRef),
+    // Two people who ask at once get the same page. Two pages could both be paid.
+    uniqueIndex('payment_links_one_open')
+      .on(t.orgId, t.invoiceId, t.gateway, t.amount)
+      .where(sql`status in ('creating', 'open')`),
+    check('payment_links_ref_check', sql`status in ('creating', 'closed') or (gateway_ref is not null and url is not null)`),
     foreignKey({ columns: [t.orgId, t.invoiceId], foreignColumns: [invoices.orgId, invoices.id] }),
     index('payment_links_invoice_idx').on(t.orgId, t.invoiceId),
     ...tenantPolicies('payment_links', {
