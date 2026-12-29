@@ -1,6 +1,6 @@
 {
-  "id": "6ae168e5-c9be-48e9-95f8-262a1cf72994",
-  "prevId": "09157032-df47-41f3-82fc-a6d9f43078c3",
+  "id": "1bcd6794-9935-4852-9ce6-557378438a00",
+  "prevId": "a3d5a77f-f058-4555-97b2-b7403961fcfc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1540,6 +1540,15 @@
             "app_user"
           ],
           "using": "org_id = (select app.org_id()) and (select app.is_member())"
+        },
+        "document_counters_insert": {
+          "name": "document_counters_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "org_id = (select app.org_id()) and (select app.can('settings.manage'))"
         },
         "document_counters_update": {
           "name": "document_counters_update",

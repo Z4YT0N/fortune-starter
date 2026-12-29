@@ -2,7 +2,10 @@
 export const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 type Kind = { extensions: string[]; signature: (bytes: Uint8Array) => boolean; inline: boolean };
-const startsWith = (...prefix: number[]) => (bytes: Uint8Array) => prefix.every((byte, index) => bytes[index] === byte);
+const startsWith =
+  (...prefix: number[]) =>
+  (bytes: Uint8Array) =>
+    prefix.every((byte, index) => bytes[index] === byte);
 const zip = startsWith(0x50, 0x4b, 0x03, 0x04);
 
 export const FILE_KINDS: Record<string, Kind> = {

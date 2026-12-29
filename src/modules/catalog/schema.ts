@@ -23,9 +23,7 @@ export const products = pgTable(
     createdBy: uuid('created_by'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
-    searchText: text('search_text').generatedAlwaysAs(
-      sql`app.normalize_text(name || ' ' || coalesce(name_en, '') || ' ' || coalesce(sku, ''))`
-    )
+    searchText: text('search_text').generatedAlwaysAs(sql`app.normalize_text(name || ' ' || coalesce(name_en, '') || ' ' || coalesce(sku, ''))`)
   },
   (t) => [
     unique('products_org_id_key').on(t.orgId, t.id),

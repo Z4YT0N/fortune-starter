@@ -37,7 +37,10 @@ export const setQuotationStatus = defineAction(
     if (!current) throw new AppError('not_found');
     if (current.convertedInvoiceId || !(NEXT_STEPS[current.status] as readonly string[]).includes(input.status)) throw new AppError('quotation_locked');
     await tx.update(quotations).set({ status: input.status }).where(eq(quotations.id, input.id));
-    await audit({ action: `quotation.${input.status === 'draft' ? 'reopened' : input.status}`, entity: { type: 'quotation', id: current.id, label: current.number } });
+    await audit({
+      action: `quotation.${input.status === 'draft' ? 'reopened' : input.status}`,
+      entity: { type: 'quotation', id: current.id, label: current.number }
+    });
     if (input.status === 'accepted') {
       await notifyHolders(tx, ctx.org.id, 'quotations.convert', {
         type: 'quotation_accepted',

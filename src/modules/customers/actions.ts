@@ -9,7 +9,10 @@ import { customerInput } from './input';
 import { customers } from './schema';
 
 export const createCustomer = defineAction({ permission: 'customers.write', input: customerInput }, async ({ ctx, tx, input, audit }) => {
-  const [customer] = await tx.insert(customers).values({ ...input, orgId: ctx.org.id, createdBy: ctx.user.id }).returning();
+  const [customer] = await tx
+    .insert(customers)
+    .values({ ...input, orgId: ctx.org.id, createdBy: ctx.user.id })
+    .returning();
   await audit({ action: 'customer.created', entity: { type: 'customer', id: customer.id, label: customer.name } });
   return { id: customer.id, name: customer.name };
 });

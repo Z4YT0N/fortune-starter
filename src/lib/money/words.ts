@@ -15,13 +15,29 @@ const BAISA: Forms = ['بيسة', 'بيستان', 'بيسات', 'بيسة', 'ب�
 const PIASTRE: Forms = ['قرش', 'قرشان', 'قروش', 'قرشاً', 'قرش'];
 
 const CURRENCIES: Record<string, { major: Unit; suffix: string; minor: Unit }> = {
-  SAR: { major: { ar: RIYAL, gender: 'm', en: ['Saudi riyal', 'Saudi riyals'] }, suffix: 'سعودي', minor: { ar: HALALA, gender: 'f', en: ['halala', 'halalas'] } },
-  QAR: { major: { ar: RIYAL, gender: 'm', en: ['Qatari riyal', 'Qatari riyals'] }, suffix: 'قطري', minor: { ar: DIRHAM, gender: 'm', en: ['dirham', 'dirhams'] } },
+  SAR: {
+    major: { ar: RIYAL, gender: 'm', en: ['Saudi riyal', 'Saudi riyals'] },
+    suffix: 'سعودي',
+    minor: { ar: HALALA, gender: 'f', en: ['halala', 'halalas'] }
+  },
+  QAR: {
+    major: { ar: RIYAL, gender: 'm', en: ['Qatari riyal', 'Qatari riyals'] },
+    suffix: 'قطري',
+    minor: { ar: DIRHAM, gender: 'm', en: ['dirham', 'dirhams'] }
+  },
   OMR: { major: { ar: RIYAL, gender: 'm', en: ['Omani rial', 'Omani rials'] }, suffix: 'عماني', minor: { ar: BAISA, gender: 'f', en: ['baisa', 'baisas'] } },
   AED: { major: { ar: DIRHAM, gender: 'm', en: ['UAE dirham', 'UAE dirhams'] }, suffix: 'إماراتي', minor: { ar: FILS, gender: 'm', en: ['fils', 'fils'] } },
   KWD: { major: { ar: DINAR, gender: 'm', en: ['Kuwaiti dinar', 'Kuwaiti dinars'] }, suffix: 'كويتي', minor: { ar: FILS, gender: 'm', en: ['fils', 'fils'] } },
-  BHD: { major: { ar: DINAR, gender: 'm', en: ['Bahraini dinar', 'Bahraini dinars'] }, suffix: 'بحريني', minor: { ar: FILS, gender: 'm', en: ['fils', 'fils'] } },
-  EGP: { major: { ar: ['جنيه', 'جنيهان', 'جنيهات', 'جنيهاً', 'جنيه'], gender: 'm', en: ['Egyptian pound', 'Egyptian pounds'] }, suffix: 'مصري', minor: { ar: PIASTRE, gender: 'm', en: ['piastre', 'piastres'] } }
+  BHD: {
+    major: { ar: DINAR, gender: 'm', en: ['Bahraini dinar', 'Bahraini dinars'] },
+    suffix: 'بحريني',
+    minor: { ar: FILS, gender: 'm', en: ['fils', 'fils'] }
+  },
+  EGP: {
+    major: { ar: ['جنيه', 'جنيهان', 'جنيهات', 'جنيهاً', 'جنيه'], gender: 'm', en: ['Egyptian pound', 'Egyptian pounds'] },
+    suffix: 'مصري',
+    minor: { ar: PIASTRE, gender: 'm', en: ['piastre', 'piastres'] }
+  }
 };
 
 const ONES_M = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة'];
@@ -88,7 +104,28 @@ function countArabic(value: bigint, unit: Unit, suffix = ''): string {
   return `${beforeNoun(numberArabic(value, gender))} ${countedForm(value, forms)}${adjective(ending)}`;
 }
 
-const EN_ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const EN_ONES = [
+  '',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen'
+];
 const EN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 const EN_SCALES = ['', ' thousand', ' million', ' billion', ' trillion'];
 

@@ -17,6 +17,11 @@ import { invoicingSettings } from './settings';
 export default {
   lists: [invoicesList, paymentsList],
   documents: { invoice: invoiceDocument, receipt: receiptDocument },
+  numbering: [
+    { kind: 'invoice', prefix: 'INV-' },
+    { kind: 'credit_note', prefix: 'CN-' },
+    { kind: 'receipt', prefix: 'RV-' }
+  ],
   jobs: invoicingJobs,
   schedules: invoicingSchedules,
   search: [

@@ -15,13 +15,7 @@ export type ZatcaQrInput = {
 };
 
 export function zatcaQr(input: ZatcaQrInput): string {
-  const values = [
-    input.sellerName,
-    input.vatNumber,
-    input.issuedAt.toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    input.total,
-    input.vatTotal
-  ];
+  const values = [input.sellerName, input.vatNumber, input.issuedAt.toISOString().replace(/\.\d{3}Z$/, 'Z'), input.total, input.vatTotal];
   const parts = values.map((value, index) => {
     const bytes = Buffer.from(value, 'utf8');
     // The standard gives no way to write a longer value. Cutting a legal name silently would be worse.

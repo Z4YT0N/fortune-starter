@@ -36,9 +36,7 @@ export function Notifications({ timeZone }: { timeZone: string }) {
 
   return (
     <Popover>
-      <PopoverTrigger
-        render={<Button variant='ghost' size='icon-lg' className='relative' aria-label={unread ? t('unread', { count: unread }) : t('title')} />}
-      >
+      <PopoverTrigger render={<Button variant='ghost' size='icon-lg' className='relative' aria-label={unread ? t('unread', { count: unread }) : t('title')} />}>
         <IconBell className='size-5' stroke={1.6} />
         {unread > 0 && (
           <span className='absolute end-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[0.625rem] leading-none font-semibold text-white dark:text-black'>

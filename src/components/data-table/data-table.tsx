@@ -156,8 +156,16 @@ export function DataTable<Row extends { id: string }>({ list, data, columns, fil
                 const content = (
                   <>
                     <span className='flex items-baseline justify-between gap-3'>
-                      <span className='min-w-0 truncate font-medium'>{at('title').map((column) => <span key={column.key}>{column.cell(row)}</span>)}</span>
-                      <span className='shrink-0 font-medium'>{at('value').map((column) => <span key={column.key}>{column.cell(row)}</span>)}</span>
+                      <span className='min-w-0 truncate font-medium'>
+                        {at('title').map((column) => (
+                          <span key={column.key}>{column.cell(row)}</span>
+                        ))}
+                      </span>
+                      <span className='shrink-0 font-medium'>
+                        {at('value').map((column) => (
+                          <span key={column.key}>{column.cell(row)}</span>
+                        ))}
+                      </span>
                     </span>
                     <span className='mt-0.5 flex flex-wrap items-center gap-x-4 text-sm text-muted-foreground'>
                       {at('meta').map((column) => (

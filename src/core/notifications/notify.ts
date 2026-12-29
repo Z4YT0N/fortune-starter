@@ -17,7 +17,5 @@ export async function notifyHolders(tx: Tx, orgId: string, permission: string, n
   const { rows } = await tx.execute<{ id: string }>(sql`select app.members_with(${permission}) as id`);
   const audience = rows.map((row) => row.id).filter((id) => id !== notice.except);
   if (!audience.length) return;
-  await tx.insert(notifications).values(
-    audience.map((userId) => ({ orgId, userId, type: notice.type, params: notice.params ?? {}, href: notice.href }))
-  );
+  await tx.insert(notifications).values(audience.map((userId) => ({ orgId, userId, type: notice.type, params: notice.params ?? {}, href: notice.href })));
 }

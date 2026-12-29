@@ -40,6 +40,6 @@ export const documentCounters = pgTable(
   (t) => [
     primaryKey({ columns: [t.orgId, t.kind] }),
     check('document_counters_format', sql`padding between 1 and 10 and prefix ~ '^[A-Za-z0-9-]{0,10}$'`),
-    ...tenantPolicies('document_counters', { read: isMember, update: can('settings.manage') })
+    ...tenantPolicies('document_counters', { read: isMember, insert: can('settings.manage'), update: can('settings.manage') })
   ]
 );

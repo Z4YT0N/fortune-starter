@@ -18,7 +18,12 @@ import { useFieldContext, useFieldError, useFormContext, type BaseFieldProps } f
 import { cn } from '@/lib/utils';
 
 /** Label, control, hint and error, wired together for screen readers. */
-function Shell({ label, description, required, children }: BaseFieldProps & { children: (props: { id: string; 'aria-invalid': boolean; 'aria-describedby'?: string }) => ReactNode }) {
+function Shell({
+  label,
+  description,
+  required,
+  children
+}: BaseFieldProps & { children: (props: { id: string; 'aria-invalid': boolean; 'aria-describedby'?: string }) => ReactNode }) {
   const id = useId();
   const error = useFieldError();
   const note = error ? `${id}-error` : description ? `${id}-hint` : undefined;
@@ -81,7 +86,12 @@ export function PasswordField(props: TextProps) {
   );
 }
 
-export function TextareaField({ label, description, required, ...props }: BaseFieldProps & Omit<ComponentProps<typeof Textarea>, 'value' | 'onChange' | 'onBlur' | 'id'>) {
+export function TextareaField({
+  label,
+  description,
+  required,
+  ...props
+}: BaseFieldProps & Omit<ComponentProps<typeof Textarea>, 'value' | 'onChange' | 'onBlur' | 'id'>) {
   const field = useFieldContext<string | null | undefined>();
   return (
     <Shell label={label} description={description} required={required}>
@@ -160,8 +170,7 @@ const toDate = (day: string) => {
   const [year, month, date] = day.split('-').map(Number);
   return new Date(year, month - 1, date);
 };
-const fromDate = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const fromDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 /** A calendar day, shown as 31/03/2026 and stored as 2026-03-31. */
 export function DayPicker({

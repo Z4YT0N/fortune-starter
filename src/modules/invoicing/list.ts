@@ -54,11 +54,19 @@ export const invoicesList = defineList({
   defaultSort: '-createdAt',
   search: invoices.searchText,
   filters: {
-    kind: (values) => inArray(invoices.kind, values.filter((value) => value === 'invoice' || value === 'credit_note')),
+    kind: (values) =>
+      inArray(
+        invoices.kind,
+        values.filter((value) => value === 'invoice' || value === 'credit_note')
+      ),
     state: (values, ctx) => or(...values.map((value) => stateCondition(value, todayIn(ctx.org.timezone)))),
     from: ([value]) => (isDay(value) ? gte(invoices.issueDate, value) : undefined),
     to: ([value]) => (isDay(value) ? lte(invoices.issueDate, value) : undefined),
-    customer: (values) => inArray(invoices.customerId, values.filter((value) => uuid.test(value)))
+    customer: (values) =>
+      inArray(
+        invoices.customerId,
+        values.filter((value) => uuid.test(value))
+      )
   },
   rows: async (tx, { where, orderBy, limit, offset }, ctx) => {
     const today = todayIn(ctx.org.timezone);
@@ -114,7 +122,11 @@ export const paymentsList = defineList({
   defaultSort: '-createdAt',
   search: sql`(app.normalize_text(${payments.number}) || ' ' || coalesce(app.normalize_text(${payments.reference}), '') || ' ' || ${invoices.searchText})`,
   filters: {
-    kind: (values) => inArray(payments.kind, values.filter((value) => value === 'payment' || value === 'refund')),
+    kind: (values) =>
+      inArray(
+        payments.kind,
+        values.filter((value) => value === 'payment' || value === 'refund')
+      ),
     method: (values) => inArray(payments.method, values as (typeof payments.method.enumValues)[number][]),
     from: ([value]) => (isDay(value) ? gte(payments.paidOn, value) : undefined),
     to: ([value]) => (isDay(value) ? lte(payments.paidOn, value) : undefined)
@@ -141,8 +153,7 @@ export const paymentsList = defineList({
       .orderBy(...orderBy)
       .limit(limit)
       .offset(offset),
-  count: async (tx, where) =>
-    (await tx.select({ n: count() }).from(payments).innerJoin(invoices, eq(invoices.id, payments.invoiceId)).where(where))[0].n,
+  count: async (tx, where) => (await tx.select({ n: count() }).from(payments).innerJoin(invoices, eq(invoices.id, payments.invoiceId)).where(where))[0].n,
   export: [
     { label: 'invoicing.fields.receipt', value: (row) => row.number, width: 18 },
     { label: 'invoicing.fields.paidOn', value: (row) => formatDay(row.paidOn), width: 14 },

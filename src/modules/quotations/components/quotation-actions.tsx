@@ -57,7 +57,16 @@ export function QuotationActions({ id, number, status, canConvert }: { id: strin
         </DropdownMenuContent>
       </DropdownMenu>
       {status === 'draft' && (
-        <ConfirmButton variant='outline' title={t('actions.deleteTitle', { number })} confirm={common('delete')} destructive action={deleteQuotation} input={{ id }} done={common('deleted')} onSuccess={() => router.push('/quotations')}>
+        <ConfirmButton
+          variant='outline'
+          title={t('actions.deleteTitle', { number })}
+          confirm={common('delete')}
+          destructive
+          action={deleteQuotation}
+          input={{ id }}
+          done={common('deleted')}
+          onSuccess={() => router.push('/quotations')}
+        >
           {common('delete')}
         </ConfirmButton>
       )}

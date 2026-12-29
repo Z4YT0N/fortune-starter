@@ -17,14 +17,11 @@ export type DailySchedule = {
   enabled?: (tx: Tx, orgId: string) => Promise<boolean>;
 };
 
-const hourIn = (timeZone: string, now: Date) =>
-  Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hour12: false }).format(now));
+const hourIn = (timeZone: string, now: Date) => Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hour12: false }).format(now));
 
 /** Safe to call as often as you like, from several servers: the day is part of the idempotency key. */
 export async function enqueueDueSchedules(schedules: DailySchedule[], now = new Date()) {
-  const orgs = await withContext({ system: true }, (tx) =>
-    tx.select({ id: organisations.id, timezone: organisations.timezone }).from(organisations)
-  );
+  const orgs = await withContext({ system: true }, (tx) => tx.select({ id: organisations.id, timezone: organisations.timezone }).from(organisations));
   for (const org of orgs) {
     for (const schedule of schedules) {
       if (hourIn(org.timezone, now) < schedule.hour) continue;

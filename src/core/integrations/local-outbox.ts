@@ -24,6 +24,10 @@ export async function saveLocalMessage(message: Omit<LocalMessage, 'id' | 'sentA
 
 export async function readLocalMessages(limit = 50): Promise<LocalMessage[]> {
   const names = await readdir(folder()).catch(() => []);
-  const latest = names.filter((name) => name.endsWith('.json')).sort().reverse().slice(0, limit);
+  const latest = names
+    .filter((name) => name.endsWith('.json'))
+    .toSorted()
+    .toReversed()
+    .slice(0, limit);
   return Promise.all(latest.map(async (name) => JSON.parse(await readFile(path.join(folder(), name), 'utf8')) as LocalMessage));
 }

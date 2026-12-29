@@ -46,7 +46,9 @@ export function ProductForm({ product, taxRates, currency }: { product?: typeof 
       <Panel>
         <div className='grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3'>
           <form.AppField name='kind'>
-            {(field) => <field.SelectField label={t('fields.kind')} options={(['product', 'service'] as const).map((value) => ({ value, label: t(`kinds.${value}`) }))} />}
+            {(field) => (
+              <field.SelectField label={t('fields.kind')} options={(['product', 'service'] as const).map((value) => ({ value, label: t(`kinds.${value}`) }))} />
+            )}
           </form.AppField>
           <form.AppField name='name'>{(field) => <field.TextField label={t('fields.name')} required autoFocus={!product} />}</form.AppField>
           <form.AppField name='nameEn'>{(field) => <field.TextField label={t('fields.nameEn')} />}</form.AppField>

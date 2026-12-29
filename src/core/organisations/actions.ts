@@ -20,6 +20,7 @@ import { withContext, type Tx } from '../db/client';
 import { AppError } from '../errors';
 import { permissionKeys, withRequirements } from '../permissions/catalogue';
 import { limitRate } from '../rate-limit';
+import { organisationInput } from './input';
 import { hashInvitationToken, newInvitationToken, previewInvitation } from './invitations';
 import { invitations, members, organisations, rolePermissions, roles } from './schema';
 import { createOrganisation as create } from './setup';
@@ -169,26 +170,7 @@ export const deleteRole = defineAction({ permission: 'roles.manage', input: byId
   await audit({ action: 'role.deleted', entity: { type: 'role', id: role.id, label: role.name } });
 });
 
-const organisationInput = z.object({
-  name: text(120),
-  nameEn: optionalText(120),
-  vatNumber: optionalText(30),
-  crNumber: optionalText(30),
-  buildingNo: optionalText(20),
-  street: optionalText(120),
-  district: optionalText(120),
-  city: optionalText(80),
-  postalCode: optionalText(12),
-  country: z.string().regex(/^[A-Z]{2}$/),
-  phone: optionalText(30),
-  email: optionalText(200),
-  website: optionalText(200)
-});
-
 export const saveOrganisation = defineAction({ permission: 'settings.manage', input: organisationInput }, async ({ ctx, tx, input, audit }) => {
-  if (input.vatNumber && input.country === 'SA' && !/^3\d{13}3$/.test(input.vatNumber)) {
-    throw new AppError('invalid_input', {}, { vatNumber: 'vat_number' });
-  }
   const [after] = await tx.update(organisations).set(input).where(eq(organisations.id, ctx.org.id)).returning();
   await audit({
     action: 'organisation.updated',

@@ -16,7 +16,12 @@ const idOf = (value: string) => {
 /** Opens a file. Row-level security decides whether this person may see it; if not, it does not exist. */
 export const GET = defineRoute({ permission: null }, async ({ ctx, params }) => {
   const id = idOf(params.id);
-  const [file] = await withOrg(ctx, (tx) => tx.select().from(files).where(and(eq(files.id, id), isNotNull(files.readyAt))));
+  const [file] = await withOrg(ctx, (tx) =>
+    tx
+      .select()
+      .from(files)
+      .where(and(eq(files.id, id), isNotNull(files.readyAt)))
+  );
   const stored = file && (await fileStorage().read(file.storageKey));
   if (!stored) throw new AppError('not_found');
   const place = FILE_KINDS[file.mimeType]?.inline ? 'inline' : 'attachment';
@@ -37,7 +42,10 @@ export const GET = defineRoute({ permission: null }, async ({ ctx, params }) => 
 export const PUT = defineRoute({ permission: null }, async ({ ctx, params, request }) => {
   const id = idOf(params.id);
   const [file] = await withOrg(ctx, (tx) =>
-    tx.select().from(files).where(and(eq(files.id, id), eq(files.createdBy, ctx.user.id), isNull(files.readyAt)))
+    tx
+      .select()
+      .from(files)
+      .where(and(eq(files.id, id), eq(files.createdBy, ctx.user.id), isNull(files.readyAt)))
   );
   if (!file) throw new AppError('not_found');
   if (Number(request.headers.get('content-length')) !== file.size) throw new AppError('file_size');

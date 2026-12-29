@@ -49,6 +49,8 @@ export default definePage({ permission: 'quotations.read' }, async ({ ctx, param
           <iframe
             src={`${url}?format=html&v=${quotation.updatedAt.getTime()}`}
             title={docs('preview')}
+            // The page is ours and has no scripts; this keeps it that way.
+            sandbox='allow-same-origin'
             className='h-[72svh] w-full rounded-lg border bg-muted lg:h-[calc(100svh-9rem)]'
           />
         </div>

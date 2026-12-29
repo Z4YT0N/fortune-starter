@@ -4,7 +4,20 @@ export const TAX_CATEGORIES = ['S', 'Z', 'E', 'O'] as const;
 
 /** ZATCA reason codes for VAT that is not charged (XML implementation standard, section 11.2.4). */
 export const TAX_REASONS: Record<'Z' | 'E' | 'O', string[]> = {
-  Z: ['VATEX-SA-32', 'VATEX-SA-33', 'VATEX-SA-34-1', 'VATEX-SA-34-2', 'VATEX-SA-34-3', 'VATEX-SA-34-4', 'VATEX-SA-34-5', 'VATEX-SA-35', 'VATEX-SA-36', 'VATEX-SA-EDU', 'VATEX-SA-HEA', 'VATEX-SA-MLTRY'],
+  Z: [
+    'VATEX-SA-32',
+    'VATEX-SA-33',
+    'VATEX-SA-34-1',
+    'VATEX-SA-34-2',
+    'VATEX-SA-34-3',
+    'VATEX-SA-34-4',
+    'VATEX-SA-34-5',
+    'VATEX-SA-35',
+    'VATEX-SA-36',
+    'VATEX-SA-EDU',
+    'VATEX-SA-HEA',
+    'VATEX-SA-MLTRY'
+  ],
   E: ['VATEX-SA-29', 'VATEX-SA-29-7', 'VATEX-SA-30'],
   O: ['VATEX-SA-OOS']
 };

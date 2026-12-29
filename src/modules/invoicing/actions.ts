@@ -73,7 +73,10 @@ export const recordPayment = defineAction({ permission: 'payments.record', input
   // 10.005 riyals does not exist. Rounding it silently would record something nobody typed.
   if (value.scale > exponent) throw new AppError('invalid_input', {}, { amount: 'decimals' });
   const amount = toSafeNumber(toMinor(value, exponent));
-  const [payment] = await tx.insert(payments).values({ ...details, invoiceId, amount, orgId: ctx.org.id, currency: invoice.currency }).returning();
+  const [payment] = await tx
+    .insert(payments)
+    .values({ ...details, invoiceId, amount, orgId: ctx.org.id, currency: invoice.currency })
+    .returning();
   await audit({
     action: payment.kind === 'refund' ? 'payment.refunded' : 'payment.recorded',
     entity: { type: 'invoice', id: invoice.id, label: invoice.number },

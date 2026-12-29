@@ -42,7 +42,12 @@ export function ProductsTable({ data, views, canWrite, currency }: { data: ListD
         }
       ]}
       filters={[
-        { key: 'kind', label: t('fields.kind'), kind: 'choice', options: (['product', 'service'] as const).map((value) => ({ value, label: t(`kinds.${value}`) })) },
+        {
+          key: 'kind',
+          label: t('fields.kind'),
+          kind: 'choice',
+          options: (['product', 'service'] as const).map((value) => ({ value, label: t(`kinds.${value}`) }))
+        },
         { key: 'archived', label: table('archivedOnly'), kind: 'switch' }
       ]}
       bulk={canWrite ? ({ ids, clear }) => <ArchiveProducts ids={ids} archived={archived} onDone={clear} /> : undefined}

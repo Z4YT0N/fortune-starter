@@ -12,15 +12,15 @@
   "experimentalSortTailwindcss": true,
   "ignorePatterns": [
     ".next/**",
-    "out/**",
-    "build/**",
-    "node_modules/**",
-    "scripts/**",
+    ".data/**",
+    "drizzle/**",
+    "next-env.d.ts",
     "pnpm-lock.yaml",
     "**/*.md",
-    "**/*.mdc",
-    "**/*.mdx",
     "**/*.yml",
-    "**/*.yaml"
-  ]
+    "**/*.yaml",
+    "src/messages/**",
+    "src/modules/*/messages/**"
+  ],
+  "printWidth": 160
 }

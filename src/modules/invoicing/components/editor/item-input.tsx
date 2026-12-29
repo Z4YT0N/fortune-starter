@@ -39,7 +39,13 @@ export function ItemInput({
       filter={null}
       itemToStringValue={(product: ProductOption) => product.name}
     >
-      <Autocomplete.Input render={<Input dir='auto' className='rtl:text-right' />} placeholder={t('searchProduct')} aria-label={t('item')} aria-invalid={invalid} onBlur={onBlur} />
+      <Autocomplete.Input
+        render={<Input dir='auto' className='rtl:text-right' />}
+        placeholder={t('searchProduct')}
+        aria-label={t('item')}
+        aria-invalid={invalid}
+        onBlur={onBlur}
+      />
       <Autocomplete.Portal>
         <Autocomplete.Positioner align='start' sideOffset={4} className='isolate z-50'>
           <Autocomplete.Popup className='w-(--anchor-width) min-w-80 rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10'>

@@ -1,6 +1,17 @@
 'use client';
 
-import { IconBrandWhatsapp, IconDotsVertical, IconFileDownload, IconLink, IconMail, IconPencil, IconPrinter, IconReceiptRefund, IconRefresh, IconTrash } from '@tabler/icons-react';
+import {
+  IconBrandWhatsapp,
+  IconDotsVertical,
+  IconFileDownload,
+  IconLink,
+  IconMail,
+  IconPencil,
+  IconPrinter,
+  IconReceiptRefund,
+  IconRefresh,
+  IconTrash
+} from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -20,17 +31,16 @@ import { text, z } from '@/lib/validation';
 import { createPaymentLink, deleteDraft, issueInvoice, recordPayment, refreshPayments, sendInvoice, startCreditNote, voidPayment } from '../actions';
 import { PAYMENT_METHODS, paymentInput } from '../input';
 
-
 /** Prints the page the customer would receive, not the screen: loads it out of sight and prints that. */
 export function printDocument(url: string) {
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
   frame.src = `${url}?format=html`;
-  frame.onload = async () => {
+  frame.addEventListener('load', async () => {
     await frame.contentDocument?.fonts.ready;
     frame.contentWindow?.print();
     setTimeout(() => frame.remove(), 60_000);
-  };
+  });
   document.body.append(frame);
 }
 
@@ -180,7 +190,21 @@ export function PaymentSheet({ invoiceId, currency, balance, today }: { invoiceI
   );
 }
 
-function PaymentForm({ invoiceId, currency, balance, today, refund, onDone }: { invoiceId: string; currency: string; balance: number; today: string; refund: boolean; onDone: () => void }) {
+function PaymentForm({
+  invoiceId,
+  currency,
+  balance,
+  today,
+  refund,
+  onDone
+}: {
+  invoiceId: string;
+  currency: string;
+  balance: number;
+  today: string;
+  refund: boolean;
+  onDone: () => void;
+}) {
   const t = useTranslations('invoicing');
   const common = useTranslations('common');
   const form = useActionForm({

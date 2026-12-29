@@ -9,7 +9,5 @@ export default {
     { key: 'quotations.write', requires: ['quotations.read', 'customers.read', 'products.read'] },
     { key: 'quotations.convert', requires: ['quotations.write', 'invoices.write'] }
   ],
-  nav: [
-    { href: '/quotations', label: 'quotations.nav', icon: IconFileDescription, permission: 'quotations.read', group: 'sales' }
-  ]
+  nav: [{ href: '/quotations', label: 'quotations.nav', icon: IconFileDescription, permission: 'quotations.read', group: 'sales' }]
 } satisfies ModuleManifest;

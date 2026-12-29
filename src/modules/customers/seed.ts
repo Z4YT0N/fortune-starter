@@ -40,13 +40,28 @@ const rows = [
   ...businesses.map(([name, nameEn], index) => {
     const [city, district, postalCode] = cities[index % cities.length];
     return {
-      type: 'business' as const, name, nameEn, email: `accounts${index + 1}@customer.example`, phone: `05000001${pad(index + 1, 2)}`,
-      vatNumber: `3${pad(1000000 + index * 7919, 9)}00003`, idScheme: 'CRN', idNumber: `1010${pad(100000 + index * 731, 6)}`,
-      buildingNo: pad(2000 + index * 137, 4), street: ['شارع الأمير سلطان', 'طريق الملك فهد', 'شارع التحلية'][index % 3], district, city, postalCode, country: 'SA'
+      type: 'business' as const,
+      name,
+      nameEn,
+      email: `accounts${index + 1}@customer.example`,
+      phone: `05000001${pad(index + 1, 2)}`,
+      vatNumber: `3${pad(1000000 + index * 7919, 9)}00003`,
+      idScheme: 'CRN',
+      idNumber: `1010${pad(100000 + index * 731, 6)}`,
+      buildingNo: pad(2000 + index * 137, 4),
+      street: ['شارع الأمير سلطان', 'طريق الملك فهد', 'شارع التحلية'][index % 3],
+      district,
+      city,
+      postalCode,
+      country: 'SA'
     };
   }),
   ...individuals.map((name, index) => ({
-    type: 'individual' as const, name, phone: `05000002${pad(index + 1, 2)}`, city: cities[index % cities.length][0], country: 'SA'
+    type: 'individual' as const,
+    name,
+    phone: `05000002${pad(index + 1, 2)}`,
+    city: cities[index % cities.length][0],
+    country: 'SA'
   }))
 ];
 

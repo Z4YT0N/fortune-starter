@@ -9,7 +9,10 @@ import { saveQuotationSettings } from '../actions';
 import type { QuotationSettings } from '../settings';
 
 const schema = z.object({
-  validityDays: z.string().regex(/^\d{1,3}$/, 'number').refine((value) => Number(value) >= 1 && Number(value) <= 365, 'too_high'),
+  validityDays: z
+    .string()
+    .regex(/^\d{1,3}$/, 'number')
+    .refine((value) => Number(value) >= 1 && Number(value) <= 365, 'too_high'),
   terms: z.string().max(4000)
 });
 

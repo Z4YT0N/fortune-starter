@@ -26,7 +26,15 @@ const rows = (values: Values, rates: Map<string, typeof taxRates.$inferSelect>, 
 
 /** Turns typed values into the rows to store. Rates come from the database, amounts from the calculator. */
 export async function priceDocument(tx: Tx, values: Values, base: { currency: string; exchangeRate: string }): Promise<Priced> {
-  const found = await tx.select().from(taxRates).where(inArray(taxRates.id, values.lines.map((line) => line.taxRateId)));
+  const found = await tx
+    .select()
+    .from(taxRates)
+    .where(
+      inArray(
+        taxRates.id,
+        values.lines.map((line) => line.taxRateId)
+      )
+    );
   const rates = new Map(found.map((rate) => [rate.id, rate]));
   if (values.lines.some((line) => !rates.has(line.taxRateId))) throw new AppError('tax_rate_missing');
   if (values.discountType === 'amount' && (values.discountValue.split('.')[1] ?? '').length > currencyExponent(values.currency)) {

@@ -79,7 +79,11 @@ export const sendInvoice = defineJob({
     } catch (error) {
       if (attempt >= MAX_ATTEMPTS) {
         await withContext(identity, (tx) =>
-          notifyHolders(tx, orgId!, 'invoices.issue', { type: 'send_failed', params: { number: invoice.number!, to: values.customer }, href: `/invoices/${invoice.id}` })
+          notifyHolders(tx, orgId!, 'invoices.issue', {
+            type: 'send_failed',
+            params: { number: invoice.number!, to: values.customer },
+            href: `/invoices/${invoice.id}`
+          })
         );
       }
       throw error;

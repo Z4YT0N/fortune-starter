@@ -51,7 +51,16 @@ export function UploadButton({
 
   return (
     <>
-      <LoadingButton type='button' variant='outline' size='sm' loading={busy} disabled={busy} title={title} onClick={() => input.current?.click()} aria-label={busy ? t('uploading') : undefined}>
+      <LoadingButton
+        type='button'
+        variant='outline'
+        size='sm'
+        loading={busy}
+        disabled={busy}
+        title={title}
+        onClick={() => input.current?.click()}
+        aria-label={busy ? t('uploading') : undefined}
+      >
         {children}
       </LoadingButton>
       <input

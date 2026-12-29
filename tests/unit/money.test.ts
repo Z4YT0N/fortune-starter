@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  allocate,
-  amountInWords,
-  calculateDocument,
-  divideRound,
-  formatAmount,
-  minorToDecimal,
-  parseDecimal,
-  type LineInput
-} from '@/lib/money';
+import { allocate, amountInWords, calculateDocument, divideRound, formatAmount, minorToDecimal, parseDecimal, type LineInput } from '@/lib/money';
 
 const line = (quantity: string, unitPrice: string, extra: Partial<LineInput> = {}): LineInput => ({
   quantity,

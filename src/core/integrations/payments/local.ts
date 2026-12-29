@@ -26,7 +26,10 @@ export const localPayments = (): PaymentGateway => ({
 });
 
 export const readLocalPage = async (ref: string): Promise<Page | null> =>
-  readFile(file(ref), 'utf8').then((text) => JSON.parse(text) as Page, () => null);
+  readFile(file(ref), 'utf8').then(
+    (text) => JSON.parse(text) as Page,
+    () => null
+  );
 
 export async function payLocalPage(ref: string) {
   const page = await readLocalPage(ref);

@@ -139,69 +139,141 @@ export async function renderDocument(doc: PrintDocument, settings: DocumentSetti
   const unit = html` <span class="muted">${currencyLabel(doc.currency, 'ar')}</span>`;
 
   const address = (party: Party) =>
-    [[party.buildingNo, party.street].filter(Boolean).join(' '), party.district, [party.city, party.postalCode].filter(Boolean).join(' ')].filter(Boolean).join('، ');
+    [[party.buildingNo, party.street].filter(Boolean).join(' '), party.district, [party.city, party.postalCode].filter(Boolean).join(' ')]
+      .filter(Boolean)
+      .join('، ');
   const identity = (party: Party) => [
     party.vatNumber && html`<div>${line(L.vat)}: ${ltr(party.vatNumber)}</div>`,
     party.idNumber && html`<div>${line(party.idScheme === 'CRN' || party.idScheme === '700' ? L.cr : L.id)}: ${ltr(party.idNumber)}</div>`
   ];
-  const party = (who: Party, heading: Label): Html => html`<div class="party"><h2>${line(heading)}</h2>
-    <div class="name"><bdi>${who.name}</bdi></div>
-    ${both && who.nameEn ? html`<div dir="ltr" style="text-align:end">${who.nameEn}</div>` : ''}
-    <div>${address(who)}</div>${identity(who)}
-    ${who.phone ? html`<div>${line(L.phone)}: ${ltr(who.phone)}</div>` : ''}</div>`;
+  const party = (who: Party, heading: Label): Html =>
+    html`<div class="party">
+      <h2>${line(heading)}</h2>
+      <div class="name"><bdi>${who.name}</bdi></div>
+      ${both && who.nameEn ? html`<div dir="ltr" style="text-align:end">${who.nameEn}</div>` : ''}
+      <div>${address(who)}</div>
+      ${identity(who)} ${who.phone ? html`<div>${line(L.phone)}: ${ltr(who.phone)}</div>` : ''}
+    </div>`;
 
   const discounted = doc.lines.some((item) => Number(item.discountPercent) > 0);
-  const block = (heading: Label, text: string | null) => (text ? html`<div class="block"><h2>${line(heading)}</h2><p><bdi>${text}</bdi></p></div>` : '');
-  const row = (name: Label, value: Html, className = '') => html`<tr class="${className}"><td>${line(name)}</td><td class="n">${value}</td></tr>`;
+  const block = (heading: Label, text: string | null) =>
+    text
+      ? html`<div class="block">
+          <h2>${line(heading)}</h2>
+          <p><bdi>${text}</bdi></p>
+        </div>`
+      : '';
+  const row = (name: Label, value: Html, className = '') =>
+    html`<tr class="${className}">
+      <td>${line(name)}</td>
+      <td class="n">${value}</td>
+    </tr>`;
   const taxName = (tax: PrintDocument['taxes'][number]): Label => [`ضريبة القيمة المضافة (${trimDecimal(tax.rate)}%)`, `VAT (${trimDecimal(tax.rate)}%)`];
   const words = amountInWords(doc.total, doc.currency, 'ar');
 
-  const page = html`<!doctype html><html lang="ar" dir="rtl" style="--brand:${brand.color}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>${doc.title[0]} ${doc.number ?? ''}</title>
-<style>${raw(await documentFonts(options.inlineFonts))}${raw(DOCUMENT_CSS)}</style></head><body>
-${doc.watermark ? html`<div class="mark" aria-hidden="true">${doc.watermark[0]}</div>` : ''}
-<header class="head">
-  <div class="company">${doc.logo ? html`<img src="${doc.logo}" alt="">` : ''}
-    <div><h2><bdi>${doc.seller.name}</bdi></h2>${both && doc.seller.nameEn ? html`<div dir="ltr" style="text-align:end">${doc.seller.nameEn}</div>` : ''}
-    <div class="muted">${address(doc.seller)}</div>
-    <div class="muted">${identity(doc.seller)}${doc.seller.phone ? html`${line(L.phone)}: ${ltr(doc.seller.phone)}` : ''}</div></div>
-  </div>
-  <div class="title"><h1>${doc.title[0]}</h1>${both ? html`<div dir="ltr" class="muted">${doc.title[1]}</div>` : ''}
-    ${doc.number ? html`<div class="number">${ltr(doc.number)}</div>` : ''}</div>
-</header>
-<section class="meta">${party(doc.buyer, doc.buyerLabel)}
-  <dl class="facts">${doc.facts.map((fact) => html`<dt>${line(fact.label)}</dt><dd>${fact.ltr ? ltr(fact.value) : html`<bdi>${fact.value}</bdi>`}</dd>`)}</dl>
-</section>
-<table><thead><tr><th style="width:7mm">#</th><th>${label(L.item)}</th><th class="n">${label(L.quantity)}</th><th class="n">${label(L.price)}</th>
-  ${discounted ? html`<th class="n">${label(L.discount)}</th>` : ''}<th class="n">${label(L.net)}</th><th class="n">${label(L.tax)}</th><th class="n">${label(L.gross)}</th></tr></thead>
-<tbody>${doc.lines.map(
-    (item, index) => html`<tr><td class="muted">${index + 1}</td>
-    <td><bdi>${isolateNumbers(item.name)}</bdi>${both && item.nameEn ? html`<span class="en" dir="ltr" style="text-align:end">${item.nameEn}</span>` : ''}${item.description ? html`<div class="desc"><bdi>${isolateNumbers(item.description)}</bdi></div>` : ''}</td>
-    <td class="n">${ltr(formatQuantity(item.quantity))} <span class="muted">${item.unit}</span></td><td class="n">${ltr(formatPrice(item.unitPrice))}</td>
-    ${discounted ? html`<td class="n">${Number(item.discountPercent) > 0 ? ltr(`${trimDecimal(item.discountPercent)}%`) : ''}</td>` : ''}
-    <td class="n">${money(item.net)}</td><td class="n">${money(item.taxAmount)}<span class="en">${ltr(`${trimDecimal(item.taxRate)}%`)}</span></td><td class="n">${money(item.net + item.taxAmount)}</td></tr>`
-  )}</tbody></table>
-<section class="foot">
-  <div class="side">${doc.qr ? html`<div class="qr">${raw(await qrSvg(doc.qr, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }))}</div>` : ''}
-    ${words ? html`<p class="words">${words}</p>` : ''}
-    ${both && words ? html`<p dir="ltr" style="text-align:end" class="muted">${amountInWords(doc.total, doc.currency, 'en')}</p>` : ''}</div>
-  <table class="totals"><tbody>
-    ${doc.discountTotal ? [row(L.subtotal, money(doc.subtotal)), row(L.discount, html`${money(-doc.discountTotal)}`)] : ''}
-    ${doc.taxes.map((tax) => [
-      row(tax.category === 'S' ? L.taxable : [tax.reason ?? L.taxableNone[0], L.taxableNone[1]], money(tax.taxable)),
-      tax.category === 'S' ? row(taxName(tax), money(tax.tax)) : ''
-    ])}
-    ${doc.taxInBase ? row([`إجمالي الضريبة بعملة ${currencyLabel(doc.taxInBase.currency, 'ar')}`, `VAT in ${doc.taxInBase.currency}`], money(doc.taxInBase.amount, doc.taxInBase.currency)) : ''}
-    ${row(L.total, html`${money(doc.total)}${unit}`, 'sum')}
-    ${doc.paid && doc.paid.amount ? [row(L.paid, money(doc.paid.amount)), row(L.balance, money(doc.paid.balance))] : ''}
-  </tbody></table>
-</section>
-${block(L.notes, doc.notes)}
-${settings.iban || settings.bankName ? html`<div class="block"><h2>${line(L.bank)}</h2><div>${[settings.bankName, settings.accountName].filter(Boolean).join('، ')}</div>${settings.iban ? html`<div>${line(L.iban)}: ${ltr(settings.iban)}</div>` : ''}</div>` : ''}
-${block(L.terms, doc.terms)}
-${doc.signatures ? html`<section class="signs">${doc.signatures.map((sign) => html`<div>${line(sign)}</div>`)}</section>` : ''}
-${settings.footer ? html`<footer class="footer">${settings.footer}</footer>` : ''}
-</body></html>`;
+  const page = html`<!doctype html>
+    <html lang="ar" dir="rtl" style="--brand:${brand.color}">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>${doc.title[0]} ${doc.number ?? ''}</title>
+        <style>
+          ${raw(await documentFonts(options.inlineFonts))}${raw(DOCUMENT_CSS)}
+        </style>
+      </head>
+      <body>
+        ${doc.watermark ? html`<div class="mark" aria-hidden="true">${doc.watermark[0]}</div>` : ''}
+        <header class="head">
+          <div class="company">
+            ${doc.logo ? html`<img src="${doc.logo}" alt="" />` : ''}
+            <div>
+              <h2><bdi>${doc.seller.name}</bdi></h2>
+              ${both && doc.seller.nameEn ? html`<div dir="ltr" style="text-align:end">${doc.seller.nameEn}</div>` : ''}
+              <div class="muted">${address(doc.seller)}</div>
+              <div class="muted">${identity(doc.seller)}${doc.seller.phone ? html`${line(L.phone)}: ${ltr(doc.seller.phone)}` : ''}</div>
+            </div>
+          </div>
+          <div class="title">
+            <h1>${doc.title[0]}</h1>
+            ${both ? html`<div dir="ltr" class="muted">${doc.title[1]}</div>` : ''} ${doc.number ? html`<div class="number">${ltr(doc.number)}</div>` : ''}
+          </div>
+        </header>
+        <section class="meta">
+          ${party(doc.buyer, doc.buyerLabel)}
+          <dl class="facts">
+            ${doc.facts.map(
+              (fact) =>
+                html`<dt>${line(fact.label)}</dt>
+                  <dd>${fact.ltr ? ltr(fact.value) : html`<bdi>${fact.value}</bdi>`}</dd>`
+            )}
+          </dl>
+        </section>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:7mm">#</th>
+              <th>${label(L.item)}</th>
+              <th class="n">${label(L.quantity)}</th>
+              <th class="n">${label(L.price)}</th>
+              ${discounted ? html`<th class="n">${label(L.discount)}</th>` : ''}
+              <th class="n">${label(L.net)}</th>
+              <th class="n">${label(L.tax)}</th>
+              <th class="n">${label(L.gross)}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${doc.lines.map(
+              (item, index) =>
+                html`<tr>
+                  <td class="muted">${index + 1}</td>
+                  <td>
+                    <bdi>${isolateNumbers(item.name)}</bdi
+                    >${both && item.nameEn ? html`<span class="en" dir="ltr" style="text-align:end">${item.nameEn}</span>` : ''}${item.description ? html`<div class="desc"><bdi>${isolateNumbers(item.description)}</bdi></div>` : ''}
+                  </td>
+                  <td class="n">${ltr(formatQuantity(item.quantity))} <span class="muted">${item.unit}</span></td>
+                  <td class="n">${ltr(formatPrice(item.unitPrice))}</td>
+                  ${discounted ? html`<td class="n">${Number(item.discountPercent) > 0 ? ltr(`${trimDecimal(item.discountPercent)}%`) : ''}</td>` : ''}
+                  <td class="n">${money(item.net)}</td>
+                  <td class="n">${money(item.taxAmount)}<span class="en">${ltr(`${trimDecimal(item.taxRate)}%`)}</span></td>
+                  <td class="n">${money(item.net + item.taxAmount)}</td>
+                </tr>`
+            )}
+          </tbody>
+        </table>
+        <section class="foot">
+          <div class="side">
+            ${doc.qr ? html`<div class="qr">${raw(await qrSvg(doc.qr, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }))}</div>` : ''}
+            ${words ? html`<p class="words">${words}</p>` : ''}
+            ${both && words ? html`<p dir="ltr" style="text-align:end" class="muted">${amountInWords(doc.total, doc.currency, 'en')}</p>` : ''}
+          </div>
+          <table class="totals">
+            <tbody>
+              ${doc.discountTotal ? [row(L.subtotal, money(doc.subtotal)), row(L.discount, html`${money(-doc.discountTotal)}`)] : ''}
+              ${doc.taxes.map((tax) => [
+                row(tax.category === 'S' ? L.taxable : [tax.reason ?? L.taxableNone[0], L.taxableNone[1]], money(tax.taxable)),
+                tax.category === 'S' ? row(taxName(tax), money(tax.tax)) : ''
+              ])}
+              ${doc.taxInBase ? row([`إجمالي الضريبة بعملة ${currencyLabel(doc.taxInBase.currency, 'ar')}`, `VAT in ${doc.taxInBase.currency}`], money(doc.taxInBase.amount, doc.taxInBase.currency)) : ''}
+              ${row(L.total, html`${money(doc.total)}${unit}`, 'sum')}
+              ${doc.paid && doc.paid.amount ? [row(L.paid, money(doc.paid.amount)), row(L.balance, money(doc.paid.balance))] : ''}
+            </tbody>
+          </table>
+        </section>
+        ${block(L.notes, doc.notes)}
+        ${
+          settings.iban || settings.bankName
+            ? html`<div class="block">
+                <h2>${line(L.bank)}</h2>
+                <div>${[settings.bankName, settings.accountName].filter(Boolean).join('، ')}</div>
+                ${settings.iban ? html`<div>${line(L.iban)}: ${ltr(settings.iban)}</div>` : ''}
+              </div>`
+            : ''
+        }
+        ${block(L.terms, doc.terms)}
+        ${doc.signatures ? html`<section class="signs">${doc.signatures.map((sign) => html`<div>${line(sign)}</div>`)}</section>` : ''}
+        ${settings.footer ? html`<footer class="footer">${settings.footer}</footer>` : ''}
+      </body>
+    </html>`;
   return page.toString();
 }
 

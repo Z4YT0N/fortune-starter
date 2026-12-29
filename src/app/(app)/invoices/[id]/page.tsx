@@ -61,7 +61,9 @@ export default definePage({ permission: 'invoices.read' }, async ({ ctx, params 
         ) : (
           <>
             <IssuedActions id={invoice.id} kind={invoice.kind} balance={balance?.balance ?? 0} can={can} online={Boolean(paymentGateway())} />
-            {can.record && balance && balance.balance !== 0 && <PaymentSheet invoiceId={invoice.id} currency={invoice.currency} balance={balance.balance} today={today} />}
+            {can.record && balance && balance.balance !== 0 && (
+              <PaymentSheet invoiceId={invoice.id} currency={invoice.currency} balance={balance.balance} today={today} />
+            )}
           </>
         )}
       </PageHeader>
@@ -72,6 +74,8 @@ export default definePage({ permission: 'invoices.read' }, async ({ ctx, params 
           <iframe
             src={`${url}?format=html&v=${invoice.updatedAt.getTime()}`}
             title={docs('preview')}
+            // The page is ours and has no scripts; this keeps it that way.
+            sandbox='allow-same-origin'
             className='h-[72svh] w-full rounded-lg border bg-muted lg:h-[calc(100svh-9rem)]'
           />
         </div>

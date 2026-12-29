@@ -52,7 +52,12 @@ export function Toolbar<Row>({
           </PopoverTrigger>
           <PopoverContent align='start' className='max-h-[70svh] w-64 gap-4 overflow-y-auto p-3'>
             {filters.map((filter) => (
-              <FilterControl key={filter.key} filter={filter} values={state.filters[filter.key] ?? []} onChange={(values) => url.set({ [filter.key]: values })} />
+              <FilterControl
+                key={filter.key}
+                filter={filter}
+                values={state.filters[filter.key] ?? []}
+                onChange={(values) => url.set({ [filter.key]: values })}
+              />
             ))}
             {active > 0 && (
               <Button variant='ghost' size='sm' onClick={() => url.set(Object.fromEntries(filters.map((filter) => [filter.key, null])))}>
@@ -152,7 +157,9 @@ function FilterControl({ filter, values, onChange }: { filter: Filter; values: s
         <label key={option.value} className='flex h-7 items-center gap-2'>
           <Checkbox
             checked={values.includes(option.value)}
-            onCheckedChange={(on) => onChange(on ? (filter.single ? [option.value] : [...values, option.value]) : values.filter((value) => value !== option.value))}
+            onCheckedChange={(on) =>
+              onChange(on ? (filter.single ? [option.value] : [...values, option.value]) : values.filter((value) => value !== option.value))
+            }
           />
           {option.label}
         </label>
@@ -178,10 +185,20 @@ function Views({ list, views, url }: { list: string; views: SavedView[]; url: Ur
           <ul>
             {views.map((view) => (
               <li key={view.id} className='flex items-center'>
-                <Button variant={view.query === current ? 'secondary' : 'ghost'} className='flex-1 justify-start truncate' onClick={() => url.replace(view.query)}>
+                <Button
+                  variant={view.query === current ? 'secondary' : 'ghost'}
+                  className='flex-1 justify-start truncate'
+                  onClick={() => url.replace(view.query)}
+                >
                   {view.name}
                 </Button>
-                <Button variant='ghost' size='icon-sm' disabled={remove.pending} onClick={() => remove.run({ id: view.id })} aria-label={`${t('viewDeleted')} ${view.name}`}>
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  disabled={remove.pending}
+                  onClick={() => remove.run({ id: view.id })}
+                  aria-label={`${t('viewDeleted')} ${view.name}`}
+                >
                   <IconTrash />
                 </Button>
               </li>

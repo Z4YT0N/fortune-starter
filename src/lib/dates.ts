@@ -18,15 +18,14 @@ export function monthStart(day: string, count = 0) {
   return new Date(Date.UTC(year, month - 1 + count, 1)).toISOString().slice(0, 10);
 }
 
-export const daysBetween = (from: string, to: string) =>
-  Math.round((Date.UTC(...toUtc(to)) - Date.UTC(...toUtc(from))) / 86_400_000);
+export const daysBetween = (from: string, to: string) => Math.round((Date.UTC(...toUtc(to)) - Date.UTC(...toUtc(from))) / 86_400_000);
 const toUtc = (day: string): [number, number, number] => {
   const [year, month, date] = parts(day);
   return [year, month - 1, date];
 };
 
 /** "31/03/2026" in every language: the order used on Saudi documents. */
-export const formatDay = (day: string | null | undefined) => (day ? day.split('-').reverse().join('/') : '');
+export const formatDay = (day: string | null | undefined) => (day ? day.split('-').toReversed().join('/') : '');
 
 /** "31/03/2026 14:05" in the organisation's time zone. */
 export function formatDateTime(value: Date | string, timeZone: string, withSeconds = false) {

@@ -16,7 +16,12 @@ const RESERVED = new Set(['q', 'sort', 'page', 'size', 'hide']);
 
 type Search = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? '';
-const split = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean).slice(0, 50);
+const split = (value: string) =>
+  value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 50);
 
 /** Reads the address. Anything unknown is ignored, so an old or edited link never breaks a page. */
 export function parseListState(search: Search, allowed: { sortable: string[]; filters: string[]; defaultSort: string }): ListState {
@@ -27,9 +32,7 @@ export function parseListState(search: Search, allowed: { sortable: string[]; fi
     sort: allowed.sortable.includes(sort.replace(/^-/, '')) ? sort : allowed.defaultSort,
     page: Math.min(Math.max(1, Math.trunc(Number(first(search.page))) || 1), 100_000),
     size: PAGE_SIZES.includes(size) ? size : PAGE_SIZES[0],
-    filters: Object.fromEntries(
-      allowed.filters.map((name) => [name, split(first(search[name]))] as const).filter(([, values]) => values.length)
-    ),
+    filters: Object.fromEntries(allowed.filters.map((name) => [name, split(first(search[name]))] as const).filter(([, values]) => values.length)),
     hide: split(first(search.hide))
   };
 }

@@ -26,6 +26,8 @@ export type ModuleServer = {
   settings?: { key: string; label: string; render: (props: { ctx: Context }) => ReactNode | Promise<ReactNode> }[];
   /** Blocks other modules show on a customer's page. */
   customerPanels?: { key: string; permission: string; render: (props: { ctx: Context; customerId: string }) => ReactNode | Promise<ReactNode> }[];
+  /** Kinds of numbered documents, with the prefix guards.sql gives them until somebody changes it. */
+  numbering?: { kind: string; prefix: string }[];
   /** Rows a new organisation needs before the module can be used. */
   setup?: (tx: Tx, orgId: string) => Promise<void>;
 };

@@ -12,7 +12,11 @@ export const customersList = defineList({
   search: customers.searchText,
   base: (state) => (state.filters.archived?.includes('yes') ? isNotNull(customers.archivedAt) : isNull(customers.archivedAt)),
   filters: {
-    type: (values) => inArray(customers.type, values.filter((value) => value === 'business' || value === 'individual')),
+    type: (values) =>
+      inArray(
+        customers.type,
+        values.filter((value) => value === 'business' || value === 'individual')
+      ),
     archived: () => undefined
   },
   rows: (tx, { where, orderBy, limit, offset }) =>

@@ -27,6 +27,7 @@ export function proxy(request: NextRequest) {
   const requestId = crypto.randomUUID();
   headers.set('x-nonce', nonce);
   headers.set('x-request-id', requestId);
+  headers.set('x-path', request.nextUrl.pathname + request.nextUrl.search);
   headers.set('content-security-policy', policy);
 
   const response = NextResponse.next({ request: { headers } });

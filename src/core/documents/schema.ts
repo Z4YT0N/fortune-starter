@@ -27,7 +27,9 @@ export const taxRates = pgTable(
   },
   (t) => [
     unique('tax_rates_org_id_key').on(t.orgId, t.id),
-    uniqueIndex('tax_rates_one_default').on(t.orgId).where(sql`is_default`),
+    uniqueIndex('tax_rates_one_default')
+      .on(t.orgId)
+      .where(sql`is_default`),
     check('tax_rates_rate_range', sql`rate >= 0 and rate <= 100`),
     check('tax_rates_category_check', sql`category in ('S', 'Z', 'E', 'O')`),
     check('tax_rates_zero_when_not_standard', sql`category = 'S' or (rate = 0 and reason is not null)`),

@@ -31,7 +31,12 @@ export function PeriodPicker({ period, today }: { period: Period; today: string 
           ))}
         </SelectContent>
       </Select>
-      <DayPicker className='w-36' aria-label={t('from')} value={period.from} onChange={(from) => from && go({ from, to: from > period.to ? from : period.to })} />
+      <DayPicker
+        className='w-36'
+        aria-label={t('from')}
+        value={period.from}
+        onChange={(from) => from && go({ from, to: from > period.to ? from : period.to })}
+      />
       <DayPicker className='w-36' aria-label={t('to')} value={period.to} onChange={(to) => to && go({ to, from: to < period.from ? to : period.from })} />
     </div>
   );

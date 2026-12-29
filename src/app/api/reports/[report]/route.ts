@@ -17,7 +17,11 @@ export const GET = defineRoute({ permission: 'reports.read' }, async ({ request,
   const t = await getTranslations('reports');
   const rows = await withOrg(ctx, async (tx) => {
     const found = await report.load(tx, { ...period, ctx, limit: EXPORT_LIMIT });
-    await audit(tx, actorOf(ctx), { action: 'list.exported', entity: { type: 'list', label: `reports.${report.key}` }, changes: { rows: { to: found.length } } });
+    await audit(tx, actorOf(ctx), {
+      action: 'list.exported',
+      entity: { type: 'list', label: `reports.${report.key}` },
+      changes: { rows: { to: found.length } }
+    });
     return report.key === 'vat' ? found.map((row) => ({ ...row, category: t(`categories.${row.category as 'S'}`) })) : found;
   });
   return excelResponse(ctx, { name: report.key, sheet: t(`names.${report.key as 'vat'}`), columns: excelColumns(report, ctx.org.baseCurrency), rows });

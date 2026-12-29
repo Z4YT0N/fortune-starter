@@ -55,7 +55,11 @@ export function CustomerPicker({ initial, canCreate, disabled }: { initial: Item
           aria-invalid={Boolean(error)}
           className='flex h-8 w-full items-center justify-between rounded-md border border-input bg-card px-2.5 text-start outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 aria-invalid:border-destructive dark:bg-input/30'
         >
-          {item ? <Name className='truncate font-medium'>{localName({ name: item.name, nameEn: item.nameEn }, locale)}</Name> : <span className='text-muted-foreground'>{t('chooseCustomer')}</span>}
+          {item ? (
+            <Name className='truncate font-medium'>{localName({ name: item.name, nameEn: item.nameEn }, locale)}</Name>
+          ) : (
+            <span className='text-muted-foreground'>{t('chooseCustomer')}</span>
+          )}
           <IconSelector className='size-4 shrink-0 opacity-60' />
         </Combobox.Trigger>
         <Combobox.Portal>
@@ -69,7 +73,11 @@ export function CustomerPicker({ initial, canCreate, disabled }: { initial: Item
               <Combobox.Empty className='px-3 py-4 text-center text-muted-foreground empty:hidden'>{t('noResults')}</Combobox.Empty>
               <Combobox.List className='max-h-72 overflow-y-auto p-1 empty:p-0'>
                 {(row: Item) => (
-                  <Combobox.Item key={row.id} value={row} className='flex cursor-default items-center gap-3 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent'>
+                  <Combobox.Item
+                    key={row.id}
+                    value={row}
+                    className='flex cursor-default items-center gap-3 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent'
+                  >
                     <Name className='truncate'>{localName({ name: row.name, nameEn: row.nameEn }, locale)}</Name>
                     <bdi dir='ltr' className='ms-auto shrink-0 text-sm text-muted-foreground'>
                       {row.phone ?? row.vatNumber}

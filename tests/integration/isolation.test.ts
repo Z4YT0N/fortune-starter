@@ -57,8 +57,21 @@ describe('database functions', () => {
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app'`);
     expect(rows.filter((row) => !row.safe)).toEqual([]);
     // The complete list of privileged functions the app may call. Review a new one before adding it here.
-    expect(rows.filter((row) => row.definer && row.callable).map((row) => row.proname).sort()).toEqual([
-      'accept_invitation', 'can', 'covers_role', 'create_organisation', 'invitation_preview', 'is_member', 'may_sign_in', 'members_with', 'my_org_ids'
+    expect(
+      rows
+        .filter((row) => row.definer && row.callable)
+        .map((row) => row.proname)
+        .toSorted()
+    ).toEqual([
+      'accept_invitation',
+      'can',
+      'covers_role',
+      'create_organisation',
+      'invitation_preview',
+      'is_member',
+      'may_sign_in',
+      'members_with',
+      'my_org_ids'
     ]);
   });
 });
@@ -70,16 +83,31 @@ describe('isolation between organisations', () => {
   });
 
   it('cannot write into, move to, change or delete from another organisation', async () => {
-    await expectCode(as(a, (tx) => tx.insert(customers).values(customer(b.orgId))), DENIED);
-    await expectCode(as(a, (tx) => tx.update(customers).set({ orgId: b.orgId })), DENIED);
-    const changed = await as(a, (tx) => tx.update(customers).set({ name: 'x' }).where(sql`org_id = ${b.orgId}`).returning());
+    await expectCode(
+      as(a, (tx) => tx.insert(customers).values(customer(b.orgId))),
+      DENIED
+    );
+    await expectCode(
+      as(a, (tx) => tx.update(customers).set({ orgId: b.orgId })),
+      DENIED
+    );
+    const changed = await as(a, (tx) =>
+      tx
+        .update(customers)
+        .set({ name: 'x' })
+        .where(sql`org_id = ${b.orgId}`)
+        .returning()
+    );
     expect(changed).toEqual([]);
   });
 
   it('gives nothing to somebody who names an organisation they are not in', async () => {
     const intruder = { userId: a.userId, orgId: b.orgId };
     expect(await as(intruder, (tx) => tx.select().from(customers))).toEqual([]);
-    await expectCode(as(intruder, (tx) => tx.insert(customers).values(customer(b.orgId))), DENIED);
+    await expectCode(
+      as(intruder, (tx) => tx.insert(customers).values(customer(b.orgId))),
+      DENIED
+    );
   });
 
   it('gives nothing to a disabled member', async () => {
@@ -97,7 +125,8 @@ describe('isolation between organisations', () => {
 
 describe('request identity', () => {
   it('does not stay on a pooled connection after commit, rollback or error', async () => {
-    const identity = () => rawDb().execute(sql`select coalesce(current_setting('app.user_id', true), '') || coalesce(current_setting('app.system', true), '') as id`);
+    const identity = () =>
+      rawDb().execute(sql`select coalesce(current_setting('app.user_id', true), '') || coalesce(current_setting('app.system', true), '') as id`);
     for (let round = 0; round < 5; round++) {
       await withContext({ ...a, system: true }, (tx) => tx.select().from(customers));
       await withContext(a, () => Promise.reject(new Error('stop'))).catch(() => {});

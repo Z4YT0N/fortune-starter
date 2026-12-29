@@ -58,7 +58,9 @@ export function QuotationForm({
           <form.AppField name='validUntil'>{(field) => <field.DayField label={t('fields.validUntil')} required />}</form.AppField>
           <form.AppField name='reference'>{(field) => <field.TextField label={docs('reference')} />}</form.AppField>
           <form.AppField name='currency'>
-            {(field) => <field.SelectField label={docs('currency')} options={[...new Set([baseCurrency, ...CURRENCIES])].map((value) => ({ value, label: value }))} />}
+            {(field) => (
+              <field.SelectField label={docs('currency')} options={[...new Set([baseCurrency, ...CURRENCIES])].map((value) => ({ value, label: value }))} />
+            )}
           </form.AppField>
         </div>
       </Panel>

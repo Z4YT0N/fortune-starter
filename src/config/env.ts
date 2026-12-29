@@ -22,7 +22,12 @@ const schema = z
     TRUSTED_PROXIES: z
       .string()
       .default('')
-      .transform((value) => value.split(',').map((item) => item.trim()).filter(Boolean)),
+      .transform((value) =>
+        value
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
+      ),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
 
     JOBS: z.enum(['inline', 'cron']).default('inline'),
@@ -61,17 +66,14 @@ const schema = z
     }
     if (env.PAYMENTS_DRIVER === 'moyasar') need('MOYASAR_SECRET_KEY', 'PAYMENTS_DRIVER=moyasar');
     if (env.STORAGE_DRIVER === 's3') {
-      for (const key of ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const)
-        need(key, 'STORAGE_DRIVER=s3');
+      for (const key of ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) need(key, 'STORAGE_DRIVER=s3');
     }
     if (env.JOBS === 'cron') need('CRON_SECRET', 'JOBS=cron');
     // The local e-mail and payment drivers are for development: one writes messages to disk, the other
     // marks invoices as paid without any money. Production must opt in, for example on a staging server.
     if (env.NODE_ENV === 'production' && !env.ALLOW_LOCAL_DRIVERS) {
-      if (env.EMAIL_DRIVER === 'local')
-        ctx.addIssue({ code: 'custom', path: ['EMAIL_DRIVER'], message: 'local is not allowed in production' });
-      if (env.PAYMENTS_DRIVER === 'local')
-        ctx.addIssue({ code: 'custom', path: ['PAYMENTS_DRIVER'], message: 'local is not allowed in production' });
+      if (env.EMAIL_DRIVER === 'local') ctx.addIssue({ code: 'custom', path: ['EMAIL_DRIVER'], message: 'local is not allowed in production' });
+      if (env.PAYMENTS_DRIVER === 'local') ctx.addIssue({ code: 'custom', path: ['PAYMENTS_DRIVER'], message: 'local is not allowed in production' });
     }
   });
 

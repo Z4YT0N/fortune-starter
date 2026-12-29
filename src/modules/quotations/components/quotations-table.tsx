@@ -28,7 +28,14 @@ export function QuotationsTable({ data, views, canWrite }: { data: ListData<Quot
         { key: 'state', label: t('fields.state'), phone: 'meta', cell: (row) => <QuotationStateTag state={row.state} /> },
         { key: 'issueDate', label: t('fields.issueDate'), sortable: true, phone: 'meta', cell: (row) => <Day value={row.issueDate} /> },
         { key: 'validUntil', label: t('fields.validUntil'), sortable: true, cell: (row) => <Day value={row.validUntil} /> },
-        { key: 'total', label: t('fields.total'), sortable: true, align: 'number', phone: 'value', cell: (row) => <Money amount={row.total} currency={row.currency} locale={locale} /> }
+        {
+          key: 'total',
+          label: t('fields.total'),
+          sortable: true,
+          align: 'number',
+          phone: 'value',
+          cell: (row) => <Money amount={row.total} currency={row.currency} locale={locale} />
+        }
       ]}
       filters={[
         { key: 'state', label: t('fields.state'), kind: 'choice', options: QUOTATION_STATES.map((value) => ({ value, label: t(`states.${value}`) })) },

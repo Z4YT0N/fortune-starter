@@ -77,12 +77,14 @@ export function calculateDocument(input: DocumentInput): DocumentTotals {
 
   const subtotal = lines.reduce((sum, line) => sum + line.net, 0n);
   const discountValue = parseDecimal(input.discountValue || '0');
-  const discountTotal =
-    input.discountType === 'amount' ? toMinor(discountValue, exponent) : percentOf(subtotal, discountValue);
+  const discountTotal = input.discountType === 'amount' ? toMinor(discountValue, exponent) : percentOf(subtotal, discountValue);
   if (discountTotal < 0n || discountTotal > subtotal) throw new RangeError('discount_out_of_range');
 
   const ordered = [...groups.values()];
-  const shares = allocate(discountTotal, ordered.map((group) => group.net));
+  const shares = allocate(
+    discountTotal,
+    ordered.map((group) => group.net)
+  );
 
   const baseCurrency = input.baseCurrency ?? input.currency;
   const rate = parseDecimal(input.exchangeRate || '1');
@@ -138,7 +140,7 @@ export function allocate(amount: bigint, weights: bigint[]): bigint[] {
   let left = amount - parts.reduce((sum, part) => sum + part, 0n);
   const byRemainder = weights
     .map((weight, index) => ({ index, remainder: (amount * weight) % total }))
-    .sort((a, b) => (a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1));
+    .toSorted((a, b) => (a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1));
   for (const { index } of byRemainder) {
     if (left === 0n) break;
     parts[index] += 1n;

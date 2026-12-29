@@ -42,7 +42,12 @@ try {
     const { normalizeEmail } = await import('@/lib/text');
     const { token, tokenHash, expiresAt } = newInvitationToken();
     await owner.query('insert into invitations (org_id, email, name, role_id, token_hash, expires_at) values ($1, $2, $3, $4, $5, $6)', [
-      rows[0].org, normalizeEmail(email), name, rows[0].role, tokenHash, expiresAt
+      rows[0].org,
+      normalizeEmail(email),
+      name,
+      rows[0].role,
+      tokenHash,
+      expiresAt
     ]);
     console.log(`There is an organisation already. This link makes ${email} an owner of it (valid for 7 days, works once):`);
     console.log(`${process.env.APP_URL}/invite/${token}`);

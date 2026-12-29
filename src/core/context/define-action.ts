@@ -10,9 +10,7 @@ import { AppError, toAppError } from '../errors';
 import { log } from '../log';
 import { actorOf, getContext, withOrg, type Context } from './context';
 
-export type ActionResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: string; params?: Record<string, string | number>; fields?: Record<string, string> };
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; params?: Record<string, string | number>; fields?: Record<string, string> };
 
 type Handler<Input, T> = (args: {
   ctx: Context;
@@ -34,10 +32,7 @@ type Handler<Input, T> = (args: {
  *     async ({ tx, input, audit }) => { ... }
  *   );
  */
-export function defineAction<Schema extends z.ZodType, T>(
-  options: { permission: string | null; input: Schema },
-  handler: Handler<z.output<Schema>, T>
-) {
+export function defineAction<Schema extends z.ZodType, T>(options: { permission: string | null; input: Schema }, handler: Handler<z.output<Schema>, T>) {
   return async function action(raw: z.input<Schema>): Promise<ActionResult<T>> {
     try {
       const ctx = await getContext();
@@ -70,10 +65,7 @@ export function defineAction<Schema extends z.ZodType, T>(
  * A server action that works without sign-in. `because` says why that is safe. Limit its rate: anybody can
  * call it.
  */
-export function definePublicAction<Schema extends z.ZodType, T>(
-  options: { because: string; input: Schema },
-  handler: (input: z.output<Schema>) => Promise<T>
-) {
+export function definePublicAction<Schema extends z.ZodType, T>(options: { because: string; input: Schema }, handler: (input: z.output<Schema>) => Promise<T>) {
   return async function action(raw: z.input<Schema>): Promise<ActionResult<T>> {
     try {
       const parsed = options.input.safeParse(raw);

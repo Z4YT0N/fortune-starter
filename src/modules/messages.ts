@@ -18,7 +18,7 @@ const loaders: Record<keyof ModuleMessages, (locale: Locale) => Promise<{ defaul
   catalog: (locale) => import(`./catalog/messages/${locale}.json`),
   quotations: (locale) => import(`./quotations/messages/${locale}.json`),
   invoicing: (locale) => import(`./invoicing/messages/${locale}.json`),
-  reports: (locale) => import(`./reports/messages/${locale}.json`),
+  reports: (locale) => import(`./reports/messages/${locale}.json`)
 };
 
 export async function moduleMessages(locale: Locale): Promise<ModuleMessages> {

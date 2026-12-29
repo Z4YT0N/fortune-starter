@@ -54,11 +54,14 @@ export const rolesWithPermissions = async (tx: Tx) => {
       .from(roles)
       .leftJoin(members, eq(members.roleId, roles.id))
       .groupBy(roles.id)
-      .orderBy(desc(roles.isOwner), asc(roles.createdAt)),
+      .orderBy(asc(roles.createdAt), asc(roles.id)),
     tx.select().from(rolePermissions)
   ]);
   const byRole = Map.groupBy(granted, (row) => row.roleId);
-  return rows.map((role) => ({ ...role, permissions: (byRole.get(role.id) ?? []).map((row) => row.permission) }));
+  // The owner first, then from the widest role to the narrowest.
+  return rows
+    .map((role) => ({ ...role, permissions: (byRole.get(role.id) ?? []).map((row) => row.permission) }))
+    .toSorted((a, b) => Number(b.isOwner) - Number(a.isOwner) || b.permissions.length - a.permissions.length);
 };
 export type RoleWithPermissions = Awaited<ReturnType<typeof rolesWithPermissions>>[number];
 

@@ -23,11 +23,7 @@ export function MoneyStrip({ parts, className, size = 'md' }: { parts: StripPart
     <div className={className}>
       <div className={cn('flex gap-0.5 overflow-hidden rounded-sm bg-muted', size === 'lg' ? 'h-5' : 'h-2.5')} aria-hidden>
         {visible.map((part) => (
-          <div
-            key={part.key}
-            className={cn('min-w-1', COLORS[part.color])}
-            style={{ width: `${(part.amount / total) * 100}%` }}
-          />
+          <div key={part.key} className={cn('min-w-1', COLORS[part.color])} style={{ width: `${(part.amount / total) * 100}%` }} />
         ))}
       </div>
       <dl className='mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap'>

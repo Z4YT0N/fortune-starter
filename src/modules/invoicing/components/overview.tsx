@@ -92,7 +92,10 @@ function InvoiceRows({ rows, ctx, withCustomer }: { rows: Awaited<ReturnType<typ
     <ul>
       {rows.map((row) => (
         <li key={row.id} className='border-b last:border-0'>
-          <Link href={`/invoices/${row.id}`} className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 hover:bg-muted/60 sm:grid-cols-[9rem_minmax(0,1fr)_7rem_8rem_9rem]'>
+          <Link
+            href={`/invoices/${row.id}`}
+            className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 hover:bg-muted/60 sm:grid-cols-[9rem_minmax(0,1fr)_7rem_8rem_9rem]'
+          >
             <Ltr className='text-start font-medium max-sm:order-3 max-sm:text-sm max-sm:font-normal max-sm:text-muted-foreground'>{row.number}</Ltr>
             <span className='truncate'>{withCustomer && <Name>{localName(row.buyer, ctx.locale)}</Name>}</span>
             <span className='hidden text-muted-foreground sm:block'>
@@ -101,7 +104,12 @@ function InvoiceRows({ rows, ctx, withCustomer }: { rows: Awaited<ReturnType<typ
             <span className='max-sm:order-4'>
               <InvoiceStateTag state={invoiceState(row, today)} />
             </span>
-            <Money amount={row.kind === 'credit_note' ? -row.total : row.total} currency={row.currency} locale={ctx.locale} className='text-right font-medium' />
+            <Money
+              amount={row.kind === 'credit_note' ? -row.total : row.total}
+              currency={row.currency}
+              locale={ctx.locale}
+              className='text-right font-medium'
+            />
           </Link>
         </li>
       ))}

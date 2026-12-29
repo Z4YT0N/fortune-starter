@@ -79,13 +79,20 @@ export async function seed(demo: Demo) {
     );
   }
   await asOwner('alter table invoices enable trigger invoices_guard');
-  await asOwner(`insert into document_counters (org_id, kind, prefix, last_number) values ($1, 'invoice', 'INV-', $2), ($1, 'tax_document', '', $2)`, [me.orgId, INVOICES]);
+  await asOwner(`insert into document_counters (org_id, kind, prefix, last_number) values ($1, 'invoice', 'INV-', $2), ($1, 'tax_document', '', $2)`, [
+    me.orgId,
+    INVOICES
+  ]);
   await asOwner('commit');
 
   // Older invoices are mostly paid, newer ones mostly not.
   await withContext(me, async (tx) => {
     const ids = drafts.map((draft) => draft.id);
-    const issued = await tx.select({ id: invoices.id, total: invoices.total, day: invoices.issueDate }).from(invoices).where(inArray(invoices.id, ids)).orderBy(invoices.issueSeq);
+    const issued = await tx
+      .select({ id: invoices.id, total: invoices.total, day: invoices.issueDate })
+      .from(invoices)
+      .where(inArray(invoices.id, ids))
+      .orderBy(invoices.issueSeq);
     for (const invoice of issued) {
       const age = (Date.parse(today) - Date.parse(invoice.day!)) / 86_400_000;
       const chance = random();

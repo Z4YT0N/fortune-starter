@@ -61,7 +61,12 @@ export function InvoicesTable({ data, views, canWrite }: { data: ListData<Invoic
       ]}
       filters={[
         { key: 'state', label: t('fields.state'), kind: 'choice', options: STATES.map((value) => ({ value, label: t(`states.${value}`) })) },
-        { key: 'kind', label: t('fields.kind'), kind: 'choice', options: (['invoice', 'credit_note'] as const).map((value) => ({ value, label: t(`kinds.${value}`) })) },
+        {
+          key: 'kind',
+          label: t('fields.kind'),
+          kind: 'choice',
+          options: (['invoice', 'credit_note'] as const).map((value) => ({ value, label: t(`kinds.${value}`) }))
+        },
         { key: 'from', label: table('from'), kind: 'day' },
         { key: 'to', label: table('to'), kind: 'day' }
       ]}

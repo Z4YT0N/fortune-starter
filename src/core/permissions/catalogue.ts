@@ -30,9 +30,10 @@ export function withRequirements(keys: Iterable<string>): string[] {
 }
 
 /** Rows of the permission matrix: `invoices` with its verbs. */
-export const permissionAreas = [...Map.groupBy(permissions, (permission) => permission.key.split('.')[0]).entries()].map(
-  ([area, items]) => ({ area, permissions: items })
-);
+export const permissionAreas = [...Map.groupBy(permissions, (permission) => permission.key.split('.')[0]).entries()].map(([area, items]) => ({
+  area,
+  permissions: items
+}));
 
 const admin: NavItem[] = [
   { href: '/team', label: 'team.nav', icon: IconUserCog, permission: 'members.read', group: 'admin' },

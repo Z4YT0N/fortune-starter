@@ -67,7 +67,11 @@ export async function ReportPanel({ report, period, ctx, chart }: { report: Repo
               <thead>
                 <tr className='border-b text-sm text-muted-foreground'>
                   {report.columns.map((column) => (
-                    <th key={column.key} scope='col' className={cn('h-9 px-4 text-start font-medium whitespace-nowrap', column.type !== 'text' && 'text-right')}>
+                    <th
+                      key={column.key}
+                      scope='col'
+                      className={cn('h-9 px-4 text-start font-medium whitespace-nowrap', column.type !== 'text' && 'text-right')}
+                    >
                       {t(`columns.${column.label as 'net'}`)}
                     </th>
                   ))}
@@ -77,7 +81,10 @@ export async function ReportPanel({ report, period, ctx, chart }: { report: Repo
                 {rows.map((row, index) => (
                   <tr key={index} className='border-b last:border-0'>
                     {report.columns.map((column, position) => (
-                      <td key={column.key} className={cn('h-9 px-4 py-1', column.type !== 'text' && 'text-right', position === 0 ? 'min-w-28' : 'whitespace-nowrap')}>
+                      <td
+                        key={column.key}
+                        className={cn('h-9 px-4 py-1', column.type !== 'text' && 'text-right', position === 0 ? 'min-w-28' : 'whitespace-nowrap')}
+                      >
                         {cell(row, column)}
                       </td>
                     ))}

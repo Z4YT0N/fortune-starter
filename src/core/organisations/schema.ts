@@ -1,18 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  boolean,
-  char,
-  check,
-  foreignKey,
-  index,
-  pgPolicy,
-  pgTable,
-  primaryKey,
-  text,
-  timestamp,
-  unique,
-  uuid
-} from 'drizzle-orm/pg-core';
+import { boolean, char, check, foreignKey, index, pgPolicy, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { users } from '../auth/schema';
 import { createdAt, id, orgId, updatedAt } from '../db/columns';
 import { appUser, can, isMember, isSelf, isSystem, orgMatches, tenantPolicies } from '../db/rls';

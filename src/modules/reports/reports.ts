@@ -57,7 +57,7 @@ export const reports: Report[] = [
     key: 'sales',
     usesPeriod: true,
     totals: true,
-    load: async (tx, options) => (await salesByMonth(tx, options)).map((row) => ({ ...row, month: row.month.split('-').reverse().join('/') })),
+    load: async (tx, options) => (await salesByMonth(tx, options)).map((row) => ({ ...row, month: row.month.split('-').toReversed().join('/') })),
     columns: [
       { key: 'month', label: 'month', type: 'text', width: 12 },
       { key: 'documents', label: 'documents', type: 'number', width: 12 },

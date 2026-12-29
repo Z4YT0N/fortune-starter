@@ -13,11 +13,21 @@ export const productsList = defineList({
   search: products.searchText,
   base: (state) => (state.filters.archived?.includes('yes') ? isNotNull(products.archivedAt) : isNull(products.archivedAt)),
   filters: {
-    kind: (values) => inArray(products.kind, values.filter((value) => value === 'product' || value === 'service')),
+    kind: (values) =>
+      inArray(
+        products.kind,
+        values.filter((value) => value === 'product' || value === 'service')
+      ),
     archived: () => undefined
   },
   rows: async (tx, { where, orderBy, limit, offset }) => {
-    const page = await tx.select().from(products).where(where).orderBy(...orderBy).limit(limit).offset(offset);
+    const page = await tx
+      .select()
+      .from(products)
+      .where(where)
+      .orderBy(...orderBy)
+      .limit(limit)
+      .offset(offset);
     const rates = new Map((await tx.select().from(taxRates)).map((rate) => [rate.id, rate]));
     return page.map(({ searchText: _, orgId: __, ...row }) => {
       const tax = rates.get(row.taxRateId)!;
@@ -36,4 +46,3 @@ export const productsList = defineList({
 });
 
 export type ProductRow = Awaited<ReturnType<typeof productsList.rows>>[number];
-

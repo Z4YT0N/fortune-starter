@@ -26,7 +26,11 @@
   },
   "shell": {
     "menu": "القائمة",
-    "groups": { "sales": "المبيعات", "finance": "المالية", "admin": "الإدارة" },
+    "groups": {
+      "sales": "المبيعات",
+      "finance": "المالية",
+      "admin": "الإدارة"
+    },
     "search": "بحث",
     "searchPlaceholder": "ابحث باسم أو رقم أو جوال",
     "pages": "الصفحات",
@@ -36,13 +40,23 @@
     "organisations": "المنشآت",
     "newOrganisation": "منشأة جديدة",
     "theme": "المظهر",
-    "themes": { "light": "فاتح", "dark": "داكن", "system": "حسب الجهاز" },
+    "themes": {
+      "light": "فاتح",
+      "dark": "داكن",
+      "system": "حسب الجهاز"
+    },
     "signOut": "تسجيل الخروج"
   },
   "states": {
     "home": "العودة إلى الرئيسية",
-    "noPermission": { "title": "لا تملك صلاحية فتح هذه الصفحة", "text": "اطلب الصلاحية من مسؤول النظام في منشأتك." },
-    "notFound": { "title": "الصفحة غير موجودة", "text": "قد يكون الرابط غير صحيح، أو حُذف السجل." },
+    "noPermission": {
+      "title": "لا تملك صلاحية فتح هذه الصفحة",
+      "text": "اطلب الصلاحية من مسؤول النظام في منشأتك."
+    },
+    "notFound": {
+      "title": "الصفحة غير موجودة",
+      "text": "قد يكون الرابط غير صحيح، أو حُذف السجل."
+    },
     "error": {
       "title": "تعذر فتح الصفحة",
       "text": "حدث خطأ غير متوقع. بياناتك محفوظة.",
@@ -57,7 +71,11 @@
     "confirmPassword": "تأكيد كلمة المرور",
     "passwordHint": "10 أحرف على الأقل.",
     "backToSignIn": "العودة إلى تسجيل الدخول",
-    "signIn": { "title": "تسجيل الدخول", "submit": "تسجيل الدخول", "forgot": "نسيت كلمة المرور؟" },
+    "signIn": {
+      "title": "تسجيل الدخول",
+      "submit": "تسجيل الدخول",
+      "forgot": "نسيت كلمة المرور؟"
+    },
     "code": {
       "title": "رمز التحقق",
       "text": "اكتب الرمز الظاهر في تطبيق المصادقة.",
@@ -218,7 +236,10 @@
     "removeLogo": "حذف الشعار",
     "documents": "المستندات والترقيم",
     "language": "لغة المستندات المطبوعة",
-    "languages": { "ar": "العربية", "bilingual": "العربية والإنجليزية" },
+    "languages": {
+      "ar": "العربية",
+      "bilingual": "العربية والإنجليزية"
+    },
     "bank": "الحساب البنكي على المستندات",
     "bankName": "اسم البنك",
     "accountName": "اسم الحساب",
@@ -241,13 +262,19 @@
     "taxName": "الاسم",
     "taxNameEn": "الاسم بالإنجليزية",
     "taxCategory": "الفئة",
-    "taxCategories": { "S": "أساسية", "Z": "نسبة صفرية", "E": "معفاة", "O": "خارج نطاق الضريبة" },
+    "taxCategories": {
+      "S": "أساسية",
+      "Z": "نسبة صفرية",
+      "E": "معفاة",
+      "O": "خارج نطاق الضريبة"
+    },
     "taxRate": "النسبة %",
     "taxReasonCode": "رمز السبب لدى الهيئة",
     "taxReason": "سبب عدم فرض الضريبة",
     "taxReasonEn": "السبب بالإنجليزية",
     "taxDefault": "الافتراضية",
-    "makeDefault": "جعلها الافتراضية"
+    "makeDefault": "جعلها الافتراضية",
+    "printed": "البيانات المطبوعة على المستندات"
   },
   "partyFields": {
     "name": "الاسم",
@@ -266,7 +293,14 @@
     "website": "الموقع الإلكتروني"
   },
   "countries": {
-    "SA": "السعودية", "AE": "الإمارات", "KW": "الكويت", "BH": "البحرين", "OM": "عُمان", "QA": "قطر", "EG": "مصر", "JO": "الأردن"
+    "SA": "السعودية",
+    "AE": "الإمارات",
+    "KW": "الكويت",
+    "BH": "البحرين",
+    "OM": "عُمان",
+    "QA": "قطر",
+    "EG": "مصر",
+    "JO": "الأردن"
   },
   "audit": {
     "nav": "سجل النشاط",
@@ -282,19 +316,121 @@
     "from": "قبل",
     "to": "بعد",
     "actions": {
-      "account": { "signed_in": "سجّل الدخول", "password_reset": "استعاد كلمة المرور", "password_changed": "غيّر كلمة المرور", "two_factor_enabled": "فعّل التحقق بخطوتين", "two_factor_disabled": "أوقف التحقق بخطوتين" },
-      "member": { "invited": "دعا عضوًا", "invitation_revoked": "ألغى دعوة", "role_changed": "غيّر دور عضو", "disabled": "أوقف حسابًا", "enabled": "فعّل حسابًا" },
-      "role": { "created": "أنشأ دورًا", "updated": "عدّل دورًا", "deleted": "حذف دورًا" },
-      "organisation": { "created": "أنشأ منشأة", "updated": "عدّل بيانات المنشأة" },
-      "settings": { "updated": "عدّل الإعدادات" },
-      "tax_rate": { "saved": "حفظ نسبة ضريبة", "archived": "أرشف نسبة ضريبة", "default_changed": "غيّر الضريبة الافتراضية" },
-      "file": { "added": "أضاف ملفًا", "deleted": "حذف ملفًا" },
-      "customer": { "created": "أضاف عميلًا", "updated": "عدّل عميلًا", "archived": "أرشف عميلًا", "restored": "استعاد عميلًا" },
-      "product": { "created": "أضاف منتجًا", "updated": "عدّل منتجًا", "archived": "أرشف منتجًا", "restored": "استعاد منتجًا" },
-      "quotation": { "created": "أنشأ عرض سعر", "updated": "عدّل عرض سعر", "sent": "أرسل عرض سعر", "accepted": "سجّل قبول عرض سعر", "rejected": "سجّل رفض عرض سعر", "reopened": "أعاد فتح عرض سعر", "converted": "حوّل عرض سعر إلى فاتورة", "deleted": "حذف عرض سعر" },
-      "invoice": { "created": "أنشأ مسودة فاتورة", "updated": "عدّل مسودة فاتورة", "issued": "أصدر فاتورة", "deleted": "حذف مسودة", "credited": "أصدر إشعارًا دائنًا", "sent": "أرسل فاتورة" },
-      "payment": { "recorded": "سجّل دفعة", "refunded": "سجّل مبلغًا مردودًا", "voided": "ألغى سندًا" },
-      "job": { "retried": "أعاد تشغيل مهمة" }
+      "account": {
+        "signed_in": "سجّل الدخول",
+        "password_reset": "استعاد كلمة المرور",
+        "password_changed": "غيّر كلمة المرور",
+        "two_factor_enabled": "فعّل التحقق بخطوتين",
+        "two_factor_disabled": "أوقف التحقق بخطوتين"
+      },
+      "member": {
+        "invited": "دعا عضوًا",
+        "invitation_revoked": "ألغى دعوة",
+        "role_changed": "غيّر دور عضو",
+        "disabled": "أوقف حسابًا",
+        "enabled": "فعّل حسابًا"
+      },
+      "role": {
+        "created": "أنشأ دورًا",
+        "updated": "عدّل دورًا",
+        "deleted": "حذف دورًا"
+      },
+      "organisation": {
+        "created": "أنشأ منشأة",
+        "updated": "عدّل بيانات المنشأة"
+      },
+      "settings": {
+        "updated": "عدّل الإعدادات",
+        "numbering_changed": "غيّر شكل الترقيم"
+      },
+      "tax_rate": {
+        "saved": "حفظ نسبة ضريبة",
+        "archived": "أرشف نسبة ضريبة",
+        "default_changed": "غيّر الضريبة الافتراضية"
+      },
+      "file": {
+        "added": "أضاف ملفًا",
+        "deleted": "حذف ملفًا"
+      },
+      "customer": {
+        "created": "أضاف عميلًا",
+        "updated": "عدّل عميلًا",
+        "archived": "أرشف عميلًا",
+        "restored": "استعاد عميلًا"
+      },
+      "product": {
+        "created": "أضاف منتجًا",
+        "updated": "عدّل منتجًا",
+        "archived": "أرشف منتجًا",
+        "restored": "استعاد منتجًا"
+      },
+      "quotation": {
+        "created": "أنشأ عرض سعر",
+        "updated": "عدّل عرض سعر",
+        "sent": "أرسل عرض سعر",
+        "accepted": "سجّل قبول عرض سعر",
+        "rejected": "سجّل رفض عرض سعر",
+        "reopened": "أعاد فتح عرض سعر",
+        "converted": "حوّل عرض سعر إلى فاتورة",
+        "deleted": "حذف عرض سعر"
+      },
+      "invoice": {
+        "created": "أنشأ مسودة فاتورة",
+        "updated": "عدّل مسودة فاتورة",
+        "issued": "أصدر فاتورة",
+        "deleted": "حذف مسودة",
+        "credited": "أصدر إشعارًا دائنًا",
+        "sent": "أرسل فاتورة"
+      },
+      "payment": {
+        "recorded": "سجّل دفعة",
+        "refunded": "سجّل مبلغًا مردودًا",
+        "voided": "ألغى سندًا"
+      },
+      "job": {
+        "retried": "أعاد تشغيل مهمة"
+      },
+      "list": {
+        "exported": "صدّر قائمة إلى Excel"
+      }
+    },
+    "address": "عنوان IP",
+    "entities": {
+      "account": "الحسابات",
+      "member": "الأعضاء",
+      "role": "الأدوار",
+      "organisation": "المنشأة",
+      "settings": "الإعدادات",
+      "tax_rate": "الضرائب",
+      "file": "الملفات",
+      "customer": "العملاء",
+      "product": "المنتجات",
+      "quotation": "عروض الأسعار",
+      "invoice": "الفواتير",
+      "payment": "المدفوعات",
+      "job": "المهام",
+      "list": "التصدير"
+    },
+    "fields": {
+      "total": "الإجمالي",
+      "role": "الدور",
+      "permissions": "الصلاحيات",
+      "rate": "النسبة",
+      "rows": "الصفوف",
+      "prefix": "البادئة",
+      "amount": "المبلغ",
+      "type": "النوع",
+      "unitPrice": "السعر",
+      "unit": "الوحدة",
+      "sku": "الرمز",
+      "description": "الوصف",
+      "notes": "ملاحظات",
+      "taxRateId": "الضريبة",
+      "kind": "النوع",
+      "idScheme": "نوع الهوية",
+      "archivedAt": "تاريخ الأرشفة",
+      "reason": "السبب",
+      "method": "الطريقة"
     }
   },
   "jobs": {
@@ -308,8 +444,16 @@
     "retry": "إعادة التشغيل",
     "retried": "أُعيدت المهمة إلى قائمة الانتظار",
     "empty": "لا توجد مهام",
-    "statuses": { "queued": "في الانتظار", "running": "قيد التنفيذ", "done": "تمت", "dead": "فشلت" },
-    "types": { "files_delete": "حذف ملف", "core_cleanup": "تنظيف دوري" }
+    "statuses": {
+      "queued": "في الانتظار",
+      "running": "قيد التنفيذ",
+      "done": "تمت",
+      "dead": "فشلت"
+    },
+    "types": {
+      "files_delete": "حذف ملف",
+      "core_cleanup": "تنظيف دوري"
+    }
   },
   "notifications": {
     "title": "الإشعارات",
@@ -388,7 +532,10 @@
     "description": "تفاصيل إضافية",
     "subtotal": "المجموع",
     "documentDiscount": "خصم على الإجمالي",
-    "discountTypes": { "percent": "%", "amount": "مبلغ" },
+    "discountTypes": {
+      "percent": "%",
+      "amount": "مبلغ"
+    },
     "taxable": "الخاضع للضريبة",
     "taxTotal": "ضريبة القيمة المضافة",
     "taxTotalIn": "الضريبة بعملة {currency}",
@@ -438,8 +585,14 @@
       "note": "الدعوة صالحة لمدة 7 أيام، وتعمل مرة واحدة."
     }
   },
-  "organisations": { "newTitle": "منشأة جديدة", "create": "إنشاء المنشأة" },
-  "pay": { "thanksTitle": "شكرًا لك", "thanksText": "نؤكد الدفعة مع بوابة الدفع خلال لحظات، ثم تُسجَّل على فاتورتك." },
+  "organisations": {
+    "newTitle": "منشأة جديدة",
+    "create": "إنشاء المنشأة"
+  },
+  "pay": {
+    "thanksTitle": "شكرًا لك",
+    "thanksText": "نؤكد الدفعة مع بوابة الدفع خلال لحظات، ثم تُسجَّل على فاتورتك."
+  },
   "validation": {
     "required": "هذا الحقل مطلوب",
     "invalid": "القيمة غير صحيحة",
@@ -461,7 +614,8 @@
     "must_be_zero": "النسبة صفر في هذه الفئة",
     "already_member": "هذا الشخص عضو في الفريق",
     "lines_required": "أضف بندًا واحدًا على الأقل",
-    "before_issue": "التاريخ قبل تاريخ الإصدار"
+    "before_issue": "التاريخ قبل تاريخ الإصدار",
+    "prefix": "حروف إنجليزية وأرقام وشرطة فقط، حتى 10 خانات"
   },
   "errors": {
     "unexpected": "حدث خطأ غير متوقع. حاول مرة أخرى.",
@@ -519,5 +673,14 @@
     "nothing_due": "لا يوجد مبلغ مستحق على الفاتورة.",
     "quotation_locked": "لا يمكن تعديل عرض السعر في حالته الحالية.",
     "quotation_not_accepted": "سجّل قبول العرض قبل تحويله إلى فاتورة."
+  },
+  "dev": {
+    "outbox": "الرسائل المحلية",
+    "outboxText": "ما كان سيُرسل بالبريد وواتساب. يعمل هذا في بيئة التطوير فقط.",
+    "empty": "لا توجد رسائل",
+    "payTitle": "صفحة دفع تجريبية",
+    "payText": "لا تتحرك أي أموال هنا.",
+    "pay": "ادفع {amount}",
+    "paid": "هذه الصفحة مدفوعة أو مغلقة"
   }
 }

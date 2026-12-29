@@ -13,7 +13,10 @@ export const saveTaxRate = defineAction(
     // Documents copy the rate, so changing it here affects only documents saved from now on.
     const [row] = input.id
       ? await tx.update(taxRates).set(input.values).where(eq(taxRates.id, input.id)).returning()
-      : await tx.insert(taxRates).values({ ...input.values, orgId: ctx.org.id }).returning();
+      : await tx
+          .insert(taxRates)
+          .values({ ...input.values, orgId: ctx.org.id })
+          .returning();
     if (!row) throw new AppError('not_found');
     await audit({ action: 'tax_rate.saved', entity: { type: 'tax_rate', id: row.id, label: row.name }, changes: { rate: { to: row.rate } } });
   }

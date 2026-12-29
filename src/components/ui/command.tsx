@@ -12,10 +12,7 @@ const Command = ({ className, ...props }: React.ComponentProps<typeof CommandPri
 const CommandInput = ({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>) => (
   <div className='flex items-center gap-2 border-b px-3'>
     <IconSearch className='size-4 shrink-0 text-muted-foreground' />
-    <CommandPrimitive.Input
-      className={cn('h-10 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground', className)}
-      {...props}
-    />
+    <CommandPrimitive.Input className={cn('h-10 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground', className)} {...props} />
   </div>
 );
 
@@ -25,7 +22,10 @@ const CommandList = ({ className, ...props }: React.ComponentProps<typeof Comman
 
 const CommandGroup = ({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Group>) => (
   <CommandPrimitive.Group
-    className={cn('**:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:text-muted-foreground', className)}
+    className={cn(
+      '**:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:text-muted-foreground',
+      className
+    )}
     {...props}
   />
 );

@@ -33,7 +33,11 @@ export function GlobalSearch({ permissions }: { permissions: string[] }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const { data = [], isFetching, isError } = useQuery<Results>({
+  const {
+    data = [],
+    isFetching,
+    isError
+  } = useQuery<Results>({
     queryKey: ['search', query],
     enabled: open && query.length > 1,
     placeholderData: (previous) => previous,

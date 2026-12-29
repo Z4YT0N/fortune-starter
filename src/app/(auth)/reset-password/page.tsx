@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { ResetPasswordForm } from '@/core/auth/forms';
+import { definePublicPage } from '@/core/context/define-page';
 
-export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
-  const { token } = await searchParams;
-  return token ? <ResetPasswordForm token={token} /> : redirect('/forgot-password');
-}
+export default definePublicPage({ because: 'the token in the link is checked when the form is sent' }, ({ search }) =>
+  search.token ? <ResetPasswordForm token={search.token} /> : redirect('/forgot-password')
+);

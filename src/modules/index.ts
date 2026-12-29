@@ -6,10 +6,4 @@ import invoicing from './invoicing/module';
 import reports from './reports/module';
 
 /** Installed modules, in menu order. A module is one folder plus its line in each registry file here. */
-export const modules: ModuleManifest[] = [
-  customers,
-  catalog,
-  quotations,
-  invoicing,
-  reports,
-];
+export const modules: ModuleManifest[] = [customers, catalog, quotations, invoicing, reports];

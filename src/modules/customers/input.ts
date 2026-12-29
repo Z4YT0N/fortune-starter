@@ -15,7 +15,10 @@ export const customerInput = z
     email: optionalEmail(),
     phone: optionalPhone(),
     vatNumber: optionalText(30),
-    idScheme: z.enum(ID_SCHEMES).nullish().transform((value) => value ?? null),
+    idScheme: z
+      .enum(ID_SCHEMES)
+      .nullish()
+      .transform((value) => value ?? null),
     idNumber: optionalText(40),
     buildingNo: optionalText(20),
     street: optionalText(120),

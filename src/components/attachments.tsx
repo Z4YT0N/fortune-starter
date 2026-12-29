@@ -35,7 +35,11 @@ export function Attachments({ scope, entityId, files, canWrite }: { scope: strin
         <ul>
           {files.map((file) => (
             <li key={file.id} className='flex min-h-11 items-center gap-2.5 border-b px-4 last:border-0'>
-              {file.mimeType.startsWith('image/') ? <IconPhoto className='size-4 text-muted-foreground' /> : <IconFile className='size-4 text-muted-foreground' />}
+              {file.mimeType.startsWith('image/') ? (
+                <IconPhoto className='size-4 text-muted-foreground' />
+              ) : (
+                <IconFile className='size-4 text-muted-foreground' />
+              )}
               <a href={`/api/files/${file.id}`} target='_blank' rel='noreferrer' className='min-w-0 truncate hover:underline'>
                 <Name>{file.name}</Name>
               </a>

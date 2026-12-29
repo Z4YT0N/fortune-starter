@@ -3,11 +3,12 @@ import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { AcceptInvitationForm, JoinButton } from '@/core/auth/forms';
 import { getSession } from '@/core/context/context';
+import { definePublicPage } from '@/core/context/define-page';
 import { previewInvitation } from '@/core/organisations/invitations';
 import { localName } from '@/lib/text';
 
-export default async function InvitationPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+export default definePublicPage({ because: 'the page shows only what the holder of an unguessable token may see' }, async ({ params }) => {
+  const { token } = params;
   const [t, locale, invitation, session] = await Promise.all([getTranslations('auth'), getLocale(), previewInvitation(token), getSession()]);
   if (!invitation) {
     return (
@@ -30,4 +31,4 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
       </Link>
     </>
   );
-}
+});

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-export type ChartColumn = { key: string; label: string; value: number; tooltip: ReactNode };
+export type ChartColumn = { key: string; label: string; value: number; tooltip: ReactNode; /** The tooltip in words. */ name: string };
 
 /** Round steps (1, 2, 2.5, 5 and their tens) that cover the values, zero included. */
 export function chartTicks(values: number[], count = 4): number[] {
@@ -50,25 +50,43 @@ export function ColumnChart({
         </div>
         <div className='relative h-44 min-w-0 flex-1'>
           {ticks.map((tick) => (
-            <div key={tick} className={cn('absolute inset-x-0 border-t', tick === 0 ? 'border-input' : 'border-border/70')} style={{ bottom: `${at(tick)}%` }} aria-hidden />
+            <div
+              key={tick}
+              className={cn('absolute inset-x-0 border-t', tick === 0 ? 'border-input' : 'border-border/70')}
+              style={{ bottom: `${at(tick)}%` }}
+              aria-hidden
+            />
           ))}
           <ul className='absolute inset-0 flex'>
             {columns.map((column, index) => (
-              <li key={column.key} className='group relative flex h-full min-w-0 flex-1 justify-center outline-none' tabIndex={0}>
-                <span
-                  className={cn('absolute w-3/5 max-w-6 bg-settled group-hover:opacity-80 group-focus-visible:ring-2 group-focus-visible:ring-ring', column.value < 0 ? 'rounded-b' : 'rounded-t')}
-                  style={{ bottom: `${at(Math.min(0, column.value))}%`, height: `${(Math.abs(column.value) / span) * 100}%` }}
-                />
-                <span
-                  className={cn(
-                    'pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded-md border bg-popover px-2.5 py-1.5 text-sm whitespace-nowrap shadow-md group-hover:block group-focus-visible:block',
-                    // Near an edge the box opens towards the middle.
-                    index < columns.length / 3 ? 'start-0' : index >= (columns.length * 2) / 3 ? 'end-0' : 'start-1/2 ltr:-translate-x-1/2 rtl:translate-x-1/2'
-                  )}
-                >
-                  {column.tooltip}
-                </span>
-                <span className={cn('absolute top-full mt-1.5 text-xs whitespace-nowrap text-muted-foreground', sparse && index % 2 === 0 && 'max-sm:hidden')}>{column.label}</span>
+              <li key={column.key} className='h-full min-w-0 flex-1'>
+                <button type='button' aria-label={column.name} className='group relative flex size-full justify-center outline-none'>
+                  <span
+                    className={cn(
+                      'absolute w-3/5 max-w-6 bg-settled group-hover:opacity-80 group-focus-visible:ring-2 group-focus-visible:ring-ring',
+                      column.value < 0 ? 'rounded-b' : 'rounded-t'
+                    )}
+                    style={{ bottom: `${at(Math.min(0, column.value))}%`, height: `${(Math.abs(column.value) / span) * 100}%` }}
+                  />
+                  <span
+                    className={cn(
+                      'pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded-md border bg-popover px-2.5 py-1.5 text-sm whitespace-nowrap shadow-md group-hover:block group-focus-visible:block',
+                      // Near an edge the box opens towards the middle.
+                      index < columns.length / 3
+                        ? 'start-0'
+                        : index >= (columns.length * 2) / 3
+                          ? 'end-0'
+                          : 'start-1/2 ltr:-translate-x-1/2 rtl:translate-x-1/2'
+                    )}
+                  >
+                    {column.tooltip}
+                  </span>
+                  <span
+                    className={cn('absolute top-full mt-1.5 text-xs whitespace-nowrap text-muted-foreground', sparse && index % 2 === 0 && 'max-sm:hidden')}
+                  >
+                    {column.label}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>

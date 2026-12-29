@@ -6,7 +6,12 @@ import { notifications } from '@/core/notifications/schema';
 export const GET = defineRoute({ permission: null }, async ({ ctx }) => {
   const mine = eq(notifications.userId, ctx.user.id);
   const feed = await withOrg(ctx, async (tx) => ({
-    unread: (await tx.select({ n: count() }).from(notifications).where(and(mine, isNull(notifications.readAt))))[0].n,
+    unread: (
+      await tx
+        .select({ n: count() })
+        .from(notifications)
+        .where(and(mine, isNull(notifications.readAt)))
+    )[0].n,
     items: await tx
       .select({
         id: notifications.id,

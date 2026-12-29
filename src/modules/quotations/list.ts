@@ -35,7 +35,13 @@ export const quotationsList = defineList({
   key: 'quotations',
   permission: 'quotations.read',
   id: quotations.id,
-  sortable: { number: quotations.seq, issueDate: quotations.issueDate, validUntil: quotations.validUntil, total: quotations.total, createdAt: quotations.createdAt },
+  sortable: {
+    number: quotations.seq,
+    issueDate: quotations.issueDate,
+    validUntil: quotations.validUntil,
+    total: quotations.total,
+    createdAt: quotations.createdAt
+  },
   defaultSort: '-createdAt',
   search: quotations.searchText,
   filters: {

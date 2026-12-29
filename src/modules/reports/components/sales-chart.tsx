@@ -4,7 +4,7 @@ import { Panel } from '@/components/page';
 import { Money } from '@/components/values';
 import { withOrg, type Context } from '@/core/context/context';
 import { todayIn } from '@/lib/dates';
-import { currencyExponent } from '@/lib/money';
+import { currencyExponent, formatAmount } from '@/lib/money';
 import Link from 'next/link';
 import { presetPeriod, type Period } from '../period';
 import { salesByMonth } from '../reports';
@@ -27,6 +27,7 @@ export async function SalesChart({ ctx, period }: { ctx: Context; period: Period
           key: row.month,
           label: month.format(date),
           value: row.net,
+          name: `${full.format(date)}: ${formatAmount(row.net, ctx.org.baseCurrency)}`,
           tooltip: (
             <>
               <span className='block font-semibold'>

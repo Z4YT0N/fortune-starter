@@ -16,7 +16,9 @@ let embedded: Promise<string> | undefined;
 export function documentFonts(inline: boolean): Promise<string> {
   const face = (family: string, weight: string, url: string) => `@font-face{font-family:'${family}';font-weight:${weight};src:url(${url}) format('woff2')}`;
   if (!inline) {
-    return Promise.resolve(FILES.map(([weight, arabic, latin]) => face('Doc Arabic', weight, `/fonts/${arabic}`) + face('Doc Latin', weight, `/fonts/${latin}`)).join(''));
+    return Promise.resolve(
+      FILES.map(([weight, arabic, latin]) => face('Doc Arabic', weight, `/fonts/${arabic}`) + face('Doc Latin', weight, `/fonts/${latin}`)).join('')
+    );
   }
   embedded ??= Promise.all(
     FILES.map(async ([weight, ...files]) => {

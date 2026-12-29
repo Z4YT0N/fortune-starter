@@ -77,20 +77,22 @@ const issue = (tx: Tx, id: string, extra: Record<string, unknown> = {}) =>
 
 const issued = (options?: Parameters<typeof draft>[1]) => as(org, async (tx) => (await issue(tx, await draft(tx, options)))[0]);
 const pay = (invoiceId: string, amount: number, kind: 'payment' | 'refund' = 'payment', who: { userId: string; orgId: string } = org) =>
-  as(who, (tx) =>
-    tx.insert(payments).values({ orgId: org.orgId, invoiceId, amount, kind, currency: 'SAR', method: 'cash', paidOn: '2026-01-01' }).returning()
-  );
+  as(who, (tx) => tx.insert(payments).values({ orgId: org.orgId, invoiceId, amount, kind, currency: 'SAR', method: 'cash', paidOn: '2026-01-01' }).returning());
 const balance = async (invoiceId: string) =>
-  (await as(org, (tx) => tx.select().from(invoiceBalances).where(sql`invoice_id = ${invoiceId}`)))[0];
+  (
+    await as(org, (tx) =>
+      tx
+        .select()
+        .from(invoiceBalances)
+        .where(sql`invoice_id = ${invoiceId}`)
+    )
+  )[0];
 
 beforeAll(async () => {
   org = await newOrg();
   await as(org, async (tx) => {
     [{ id: customerId }] = await tx.insert(customers).values({ orgId: org.orgId, type: 'business', name: 'عميل' }).returning();
-    [{ id: taxRateId }] = await tx
-      .insert(taxRates)
-      .values({ orgId: org.orgId, name: 'أساسي', rate: '15', category: 'S', isDefault: true })
-      .returning();
+    [{ id: taxRateId }] = await tx.insert(taxRates).values({ orgId: org.orgId, name: 'أساسي', rate: '15', category: 'S', isDefault: true }).returning();
   });
 });
 
@@ -106,7 +108,7 @@ describe('issuing', () => {
         })
       )
     );
-    const numbers = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])).sort((x, y) => x - y);
+    const numbers = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])).toSorted((x, y) => x - y);
     expect(numbers).toEqual(Array.from({ length: 18 }, (_, index) => before + 1 + index));
   });
 
@@ -121,19 +123,30 @@ describe('issuing', () => {
   it('needs the permission, whatever the application checked', async () => {
     const clerk = await newMember(org.orgId, ['invoices.read', 'invoices.write', 'customers.read']);
     const id = await as(clerk, (tx) => draft(tx));
-    await expectCode(as(clerk, (tx) => issue(tx, id)), 'forbidden');
+    await expectCode(
+      as(clerk, (tx) => issue(tx, id)),
+      'forbidden'
+    );
     const issuer = await newMember(org.orgId, ['invoices.read', 'invoices.write', 'invoices.issue']);
     expect(await as(issuer, (tx) => issue(tx, id))).toHaveLength(1);
   });
 
   it('does not accept a number, a time or a finished invoice from outside', async () => {
     const id = await as(org, (tx) => draft(tx));
-    await expectCode(as(org, (tx) => issue(tx, id, { number: 'INV-1' })), 'invoice_locked_field');
-    await expectCode(as(org, (tx) => issue(tx, id, { issuedAt: new Date('2020-01-01') })), 'issue_time_invalid');
+    await expectCode(
+      as(org, (tx) => issue(tx, id, { number: 'INV-1' })),
+      'invoice_locked_field'
+    );
+    await expectCode(
+      as(org, (tx) => issue(tx, id, { issuedAt: new Date('2020-01-01') })),
+      'issue_time_invalid'
+    );
     const source = await issued();
     await expectCode(
-      as(org, (tx) => tx.execute(sql`insert into invoices (org_id, tax_type, status, customer_id, buyer, currency, base_currency, subtotal, discount_total, taxable_total, tax_total, total, tax_total_base, total_base)
-        select org_id, tax_type, 'issued', customer_id, buyer, currency, base_currency, subtotal, discount_total, taxable_total, tax_total, total, tax_total_base, total_base from invoices where id = ${source.id}`)),
+      as(org, (tx) =>
+        tx.execute(sql`insert into invoices (org_id, tax_type, status, customer_id, buyer, currency, base_currency, subtotal, discount_total, taxable_total, tax_total, total, tax_total_base, total_base)
+        select org_id, tax_type, 'issued', customer_id, buyer, currency, base_currency, subtotal, discount_total, taxable_total, tax_total, total, tax_total_base, total_base from invoices where id = ${source.id}`)
+      ),
       'invoice_must_start_as_draft'
     );
   });
@@ -194,7 +207,11 @@ describe('an issued invoice', () => {
       sql`delete from invoice_lines where invoice_id = ${id}`,
       sql`delete from invoice_taxes where invoice_id = ${id}`
     ];
-    for (const attempt of attempts) await expectCode(as(org, (tx) => tx.execute(attempt)), 'invoice_issued');
+    for (const attempt of attempts)
+      await expectCode(
+        as(org, (tx) => tx.execute(attempt)),
+        'invoice_issued'
+      );
     await expectCode(ownerQuery('update invoices set total = 1 where id = $1', [id]), 'invoice_issued');
     await expectCode(ownerQuery('delete from invoice_lines where invoice_id = $1', [id]), 'invoice_issued');
   });
@@ -215,7 +232,10 @@ describe('an issued invoice', () => {
   });
 
   it('keeps its counter: no reset, no manual number', async () => {
-    await expectCode(as(org, (tx) => tx.execute(sql`update document_counters set last_number = 0`)), DENIED);
+    await expectCode(
+      as(org, (tx) => tx.execute(sql`update document_counters set last_number = 0`)),
+      DENIED
+    );
     await expectCode(ownerQuery('update document_counters set last_number = 0 where org_id = $1', [org.orgId]), 'counter_locked');
     await expectCode(ownerQuery('delete from document_counters where org_id = $1', [org.orgId]), 'counter_locked');
     await as(org, (tx) => tx.execute(sql`update document_counters set prefix = 'A-', with_year = false, padding = 3 where kind = 'invoice'`));
@@ -261,7 +281,9 @@ describe('payments', () => {
     await expectCode(pay(id, 100), 'payment_invoice_invalid');
     const invoice = await issued();
     await expectCode(
-      as(org, (tx) => tx.insert(payments).values({ orgId: org.orgId, invoiceId: invoice.id, amount: 1, currency: 'USD', method: 'cash', paidOn: '2026-01-01' })),
+      as(org, (tx) =>
+        tx.insert(payments).values({ orgId: org.orgId, invoiceId: invoice.id, amount: 1, currency: 'USD', method: 'cash', paidOn: '2026-01-01' })
+      ),
       'payment_currency'
     );
     const reader = await newMember(org.orgId, ['invoices.read']);
@@ -282,7 +304,7 @@ describe('credit notes', () => {
   it('cannot both take the last amount when issued at the same moment', async () => {
     const { id } = await issued();
     const codes = await Promise.all([1, 2, 3].map(() => codeOf(issued({ kind: 'credit_note', originalId: id, price: '60' }))));
-    expect(codes.sort()).toEqual(['credit_exceeds_invoice', 'credit_exceeds_invoice', 'no error']);
+    expect(codes.toSorted()).toEqual(['credit_exceeds_invoice', 'credit_exceeds_invoice', 'no error']);
   });
 
   it('cannot credit VAT that was not charged', async () => {
@@ -310,6 +332,9 @@ describe('credit notes', () => {
     const { id } = await issued();
     const issuer = await newMember(org.orgId, ['invoices.read', 'invoices.write', 'invoices.issue']);
     const note = await as(issuer, (tx) => draft(tx, { kind: 'credit_note', originalId: id }));
-    await expectCode(as(issuer, (tx) => issue(tx, note)), 'forbidden');
+    await expectCode(
+      as(issuer, (tx) => issue(tx, note)),
+      'forbidden'
+    );
   });
 });

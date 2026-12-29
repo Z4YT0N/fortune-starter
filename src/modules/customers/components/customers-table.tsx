@@ -34,7 +34,12 @@ export function CustomersTable({ data, views, canWrite }: { data: ListData<Custo
         { key: 'email', label: t('fields.email'), cell: (row) => row.email && <Ltr>{row.email}</Ltr> }
       ]}
       filters={[
-        { key: 'type', label: t('fields.type'), kind: 'choice', options: (['business', 'individual'] as const).map((value) => ({ value, label: t(`types.${value}`) })) },
+        {
+          key: 'type',
+          label: t('fields.type'),
+          kind: 'choice',
+          options: (['business', 'individual'] as const).map((value) => ({ value, label: t(`types.${value}`) }))
+        },
         { key: 'archived', label: table('archivedOnly'), kind: 'switch' }
       ]}
       bulk={canWrite ? ({ ids, clear }) => <ArchiveButton ids={ids} archived={archived} onDone={clear} /> : undefined}

@@ -25,12 +25,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <GlobalSearch permissions={ctx.permissions} />
           <div className='ms-auto flex items-center gap-1'>
             <Notifications timeZone={ctx.org.timezone} />
-            <UserMenu
-              user={{ name: ctx.user.name, email: ctx.user.email }}
-              orgs={orgs}
-              orgId={ctx.org.id}
-              canCreateOrg={isMultiOrg() && ctx.member.isOwner}
-            />
+            <UserMenu user={{ name: ctx.user.name, email: ctx.user.email }} orgs={orgs} orgId={ctx.org.id} canCreateOrg={isMultiOrg() && ctx.member.isOwner} />
           </div>
         </header>
         <main className='mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-4 lg:px-6'>{children}</main>

@@ -19,14 +19,7 @@ export interface LoadingButtonProps extends Omit<React.ComponentProps<typeof But
  * `loading` never changes the button's size and there's no layout shift.
  * Inherits every Button `variant` / `size` and the theme tokens.
  */
-export function LoadingButton({
-  loading = false,
-  loadingLabel = 'Loading…',
-  disabled,
-  className,
-  children,
-  ...props
-}: LoadingButtonProps) {
+export function LoadingButton({ loading = false, loadingLabel = 'Loading…', disabled, className, children, ...props }: LoadingButtonProps) {
   const gap = props.size === 'sm' || props.size === 'xs' ? 'gap-1' : 'gap-1.5';
   return (
     <>
@@ -37,9 +30,7 @@ export function LoadingButton({
         className={cn('relative', loading && 'disabled:opacity-100', className)}
       >
         {loading && <Spinner aria-hidden className='absolute inset-0 m-auto' />}
-        <span className={cn('inline-flex items-center', gap, loading && 'opacity-0')}>
-          {children}
-        </span>
+        <span className={cn('inline-flex items-center', gap, loading && 'opacity-0')}>{children}</span>
       </Button>
       <span role='status' aria-live='polite' className='sr-only'>
         {loading ? loadingLabel : ''}

@@ -12,7 +12,7 @@ const sample = {
 function decode(value: string) {
   const bytes = Buffer.from(value, 'base64');
   const fields: string[] = [];
-  for (let at = 0; at < bytes.length; ) {
+  for (let at = 0; at < bytes.length;) {
     expect(bytes[at]).toBe(fields.length + 1);
     const length = bytes[at + 1];
     fields.push(bytes.subarray(at + 2, at + 2 + length).toString('utf8'));
@@ -23,12 +23,8 @@ function decode(value: string) {
 
 describe('ZATCA phase one QR', () => {
   it('matches the examples published by ZATCA (QR code creation guide, pages 6-10)', () => {
-    expect(zatcaQr(sample)).toBe(
-      'AQxCb2JzIFJlY29yZHMCDzMxMDEyMjM5MzUwMDAwMwMUMjAyMi0wNC0yNVQxNTozMDowMFoEBzEwMDAuMDAFBjE1MC4wMA=='
-    );
-    expect(
-      zatcaQr({ ...sample, sellerName: 'Bobs Basement Records', vatNumber: '100025906700003', total: '2100100.99', vatTotal: '315015.15' })
-    ).toBe(
+    expect(zatcaQr(sample)).toBe('AQxCb2JzIFJlY29yZHMCDzMxMDEyMjM5MzUwMDAwMwMUMjAyMi0wNC0yNVQxNTozMDowMFoEBzEwMDAuMDAFBjE1MC4wMA==');
+    expect(zatcaQr({ ...sample, sellerName: 'Bobs Basement Records', vatNumber: '100025906700003', total: '2100100.99', vatTotal: '315015.15' })).toBe(
       'ARVCb2JzIEJhc2VtZW50IFJlY29yZHMCDzEwMDAyNTkwNjcwMDAwMwMUMjAyMi0wNC0yNVQxNTozMDowMFoECjIxMDAxMDAuOTkFCTMxNTAxNS4xNQ=='
     );
   });

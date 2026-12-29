@@ -7,10 +7,4 @@ import invoicing from './invoicing/server';
 import reports from './reports/server';
 
 /** Server side of the installed modules, in the same order as `index.ts`. */
-export const moduleServers: ModuleServer[] = [
-  customers,
-  catalog,
-  quotations,
-  invoicing,
-  reports,
-];
+export const moduleServers: ModuleServer[] = [customers, catalog, quotations, invoicing, reports];

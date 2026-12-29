@@ -18,12 +18,10 @@ export const normalizeEmail = (value: string) => toWesternDigits(cleanText(value
 export const normalizeNumber = (value: string) => toWesternDigits(cleanText(value)).replace(/[,\s]/g, '');
 
 /** A record's name in the reader's language, falling back to the one that exists. */
-export const localName = (row: { name: string; nameEn?: string | null }, locale: string) =>
-  locale === 'ar' ? row.name : row.nameEn || row.name;
+export const localName = (row: { name: string; nameEn?: string | null }, locale: string) => (locale === 'ar' ? row.name : row.nameEn || row.name);
 
 /**
  * Keeps sizes and ranges inside Arabic text in the order they were typed. The browser would otherwise
  * show 180×120 as 120×180, which is a different product.
  */
-export const isolateNumbers = (value: string) =>
-  value.replace(/\d[\d.,]*(?:\s?[×xX*/:–-]\s?\d[\d.,]*)+/g, (match) => `\u2066${match}\u2069`);
+export const isolateNumbers = (value: string) => value.replace(/\d[\d.,]*(?:\s?[×xX*/:–-]\s?\d[\d.,]*)+/g, (match) => `\u2066${match}\u2069`);

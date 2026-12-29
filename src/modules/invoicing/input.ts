@@ -7,7 +7,10 @@ export const invoiceInput = documentInput.extend({
   /** Base currency units for one unit of the invoice currency. */
   exchangeRate: decimal({ scale: 8, positive: true, max: 1_000_000 }),
   /** Credit notes only. */
-  creditReasonCode: z.enum(['cancelled', 'terms_changed', 'value_adjusted', 'returned', 'details_changed']).nullish().transform((value) => value ?? null),
+  creditReasonCode: z
+    .enum(['cancelled', 'terms_changed', 'value_adjusted', 'returned', 'details_changed'])
+    .nullish()
+    .transform((value) => value ?? null),
   creditReason: optionalText(300)
 });
 export type InvoiceFormValues = z.input<typeof invoiceInput>;

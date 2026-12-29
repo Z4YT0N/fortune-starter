@@ -23,7 +23,10 @@ export function loadEnv(options: { create?: boolean } = {}) {
       SEED_PASSWORD: `demo-${secret(6)}`
     };
     const text = readFileSync(path.join(root, '.env.example'), 'utf8')
-      .replace('# Copy to `.env` for a server. For development `pnpm dev` writes `.env` by itself.', '# Written by `pnpm dev` for this machine only. Never commit it.')
+      .replace(
+        '# Copy to `.env` for a server. For development `pnpm dev` writes `.env` by itself.',
+        '# Written by `pnpm dev` for this machine only. Never commit it.'
+      )
       .replace(/^([A-Z_]+)=.*$/gm, (line, key) => (key in values ? `${key}=${values[key]}` : line));
     writeFileSync(file, text);
     console.log('Wrote .env for local development.');

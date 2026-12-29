@@ -31,8 +31,7 @@ export function toMinor(value: Decimal, exponent: number): bigint {
 export const multiply = (a: Decimal, b: Decimal): Decimal => ({ units: a.units * b.units, scale: a.scale + b.scale });
 
 /** `amount` times a percentage, rounded once. */
-export const percentOf = (amount: bigint, percent: Decimal): bigint =>
-  divideRound(amount * percent.units, 100n * 10n ** BigInt(percent.scale));
+export const percentOf = (amount: bigint, percent: Decimal): bigint => divideRound(amount * percent.units, 100n * 10n ** BigInt(percent.scale));
 
 /** Database and interface use plain numbers. This refuses the ones a number cannot hold exactly. */
 export function toSafeNumber(value: bigint): number {

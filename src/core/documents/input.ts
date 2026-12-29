@@ -2,7 +2,9 @@ import { day, decimal, id, optionalDay, optionalText, text, z } from '@/lib/vali
 
 /** One line as it is typed. The server looks up the VAT rate itself; the browser only names it. */
 export const lineInput = z.object({
-  productId: id().nullish().transform((value) => value ?? null),
+  productId: id()
+    .nullish()
+    .transform((value) => value ?? null),
   name: text(300),
   nameEn: optionalText(300),
   description: optionalText(1000),

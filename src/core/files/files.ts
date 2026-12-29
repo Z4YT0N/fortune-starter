@@ -34,7 +34,10 @@ export async function reserveFile(tx: Tx, who: { orgId: string; userId: string }
 
 /** Step three, after the content has arrived: checks that it is what was announced, then makes it visible. */
 export async function confirmFile(tx: Tx, id: string) {
-  const [file] = await tx.select().from(files).where(and(eq(files.id, id), isNull(files.readyAt)));
+  const [file] = await tx
+    .select()
+    .from(files)
+    .where(and(eq(files.id, id), isNull(files.readyAt)));
   if (!file) throw new AppError('not_found');
   const stored = await fileStorage().read(file.storageKey);
   if (!stored) throw new AppError('file_missing');
@@ -74,7 +77,10 @@ export const deleteStoredFile = defineJob({
 export async function deleteAbandonedUploads(orgId: string) {
   await withContext({ system: true, orgId }, async (tx) => {
     const old = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const rows = await tx.delete(files).where(and(isNull(files.readyAt), lt(files.createdAt, old))).returning();
+    const rows = await tx
+      .delete(files)
+      .where(and(isNull(files.readyAt), lt(files.createdAt, old)))
+      .returning();
     for (const row of rows) await enqueue(tx, deleteStoredFile, { key: row.storageKey }, { orgId });
   });
 }

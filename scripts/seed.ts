@@ -85,7 +85,7 @@ const demo: Demo = {
   asOwner: async (sql, values) => (await owner.query(sql, values)).rows
 };
 // Requirements first: quotations use the invoicing demo data.
-const ordered = [...modules].sort((a, b) => (a.requires?.length ?? 0) - (b.requires?.length ?? 0));
+const ordered = modules.toSorted((a, b) => (a.requires?.length ?? 0) - (b.requires?.length ?? 0));
 for (const { key } of ordered) {
   const file = new URL(`../src/modules/${key}/seed.ts`, import.meta.url);
   if (existsSync(file)) await ((await import(file.href)) as { seed: (demo: Demo) => Promise<void> }).seed(demo);

@@ -39,7 +39,10 @@ export async function saveQuotation(tx: Tx, ctx: Who, values: z.output<typeof qu
     await tx.update(quotations).set(content).where(eq(quotations.id, id));
     await tx.delete(quotationLines).where(eq(quotationLines.quotationId, id));
   } else {
-    [{ id }] = await tx.insert(quotations).values({ ...content, orgId: ctx.org.id, createdBy: ctx.user.id }).returning({ id: quotations.id });
+    [{ id }] = await tx
+      .insert(quotations)
+      .values({ ...content, orgId: ctx.org.id, createdBy: ctx.user.id })
+      .returning({ id: quotations.id });
   }
   await tx.insert(quotationLines).values(lines.map((line) => ({ ...line, orgId: ctx.org.id, quotationId: id! })));
   return id!;

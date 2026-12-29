@@ -1,4 +1,5 @@
 import 'server-only';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { NoPermission } from '@/components/states';
@@ -22,6 +23,22 @@ export function definePage(
   };
 }
 
+/** A page that opens without sign-in. `because` says why that is safe. */
+export function definePublicPage(
+  _: { because: string },
+  render: (page: { params: Record<string, string>; search: Record<string, string | undefined> }) => Promise<ReactNode> | ReactNode
+) {
+  return async function Page({ params, searchParams }: PageProps) {
+    // A name repeated in the address arrives as a list; public pages only ever use the first.
+    const search = Object.entries(await searchParams).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]);
+    return render({ params: await params, search: Object.fromEntries(search) });
+  };
+}
+
+/** Sends people without a session to sign in, and back to the page they wanted afterwards. */
 export async function requireContext(): Promise<Context> {
-  return (await getContext()) ?? redirect('/sign-in');
+  const ctx = await getContext();
+  if (ctx) return ctx;
+  const wanted = (await headers()).get('x-path');
+  redirect(wanted && wanted !== '/' ? `/sign-in?next=${encodeURIComponent(wanted)}` : '/sign-in');
 }

@@ -1,21 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  bigint,
-  char,
-  check,
-  date,
-  foreignKey,
-  index,
-  jsonb,
-  numeric,
-  pgTable,
-  pgView,
-  primaryKey,
-  text,
-  timestamp,
-  unique,
-  uuid
-} from 'drizzle-orm/pg-core';
+import { bigint, char, check, date, foreignKey, index, jsonb, numeric, pgTable, pgView, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, id, money, orgId, updatedAt } from '../../core/db/columns';
 import { can, tenantPolicies } from '../../core/db/rls';
 import { documentColumns, lineColumns, type Party } from '../../core/documents/columns';
@@ -247,9 +231,7 @@ export const invoiceBalances = pgView('invoice_balances', {
   /** total - credited - paid. Negative when the customer is owed money. */
   balance: money('balance').notNull(),
   paymentStatus: text('payment_status', { enum: ['unpaid', 'partial', 'paid', 'overpaid', 'credited'] }).notNull()
-})
-  .with({ securityInvoker: true })
-  .as(sql`
+}).with({ securityInvoker: true }).as(sql`
     select i.id as invoice_id, i.org_id, p.paid, c.credited, i.total - c.credited - p.paid as balance,
       case
         when i.total - c.credited - p.paid < 0 then 'overpaid'

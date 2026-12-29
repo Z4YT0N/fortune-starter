@@ -33,7 +33,15 @@ export const blankCustomer: Values = {
 };
 
 /** One form for adding and editing. With `onDone` it can live in a side sheet of another page. */
-export function CustomerForm({ customer, initialName, onDone }: { customer?: Customer; initialName?: string; onDone?: (customer: { id: string; name: string }) => void }) {
+export function CustomerForm({
+  customer,
+  initialName,
+  onDone
+}: {
+  customer?: Customer;
+  initialName?: string;
+  onDone?: (customer: { id: string; name: string }) => void;
+}) {
   const t = useTranslations('customers');
   const common = useTranslations('common');
   const router = useRouter();

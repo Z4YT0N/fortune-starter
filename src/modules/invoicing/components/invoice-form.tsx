@@ -69,12 +69,16 @@ export function InvoiceForm({ id, version, values, customer, corrects, taxRates,
       <Panel>
         <div className='grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4'>
           <div className='sm:col-span-2'>
-            <form.AppField name='customerId'>{() => <CustomerPicker initial={customer} canCreate={canCreateCustomer} disabled={Boolean(corrects)} />}</form.AppField>
+            <form.AppField name='customerId'>
+              {() => <CustomerPicker initial={customer} canCreate={canCreateCustomer} disabled={Boolean(corrects)} />}
+            </form.AppField>
           </div>
           {!corrects && (
             <form.AppField name='dueDate'>{(field) => <field.DayField label={t('fields.dueDate')} clearable placeholder={t('dates.dueHint')} />}</form.AppField>
           )}
-          <form.AppField name='supplyDate'>{(field) => <field.DayField label={t('fields.supplyDate')} clearable placeholder={t('dates.supplyHint')} />}</form.AppField>
+          <form.AppField name='supplyDate'>
+            {(field) => <field.DayField label={t('fields.supplyDate')} clearable placeholder={t('dates.supplyHint')} />}
+          </form.AppField>
           {!corrects && (
             <>
               <form.AppField name='reference'>{(field) => <field.TextField label={docs('reference')} placeholder={docs('referenceHint')} />}</form.AppField>

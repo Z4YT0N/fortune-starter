@@ -47,7 +47,10 @@ export async function headline(tx: Tx, today: string) {
     .from(payments)
     .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
     .where(and(sql`${payments.voidedAt} is null`, gte(payments.paidOn, month), lt(payments.paidOn, monthStart(today, 1))));
-  const [drafts] = await tx.select({ count: sql<number>`count(*)::int` }).from(invoices).where(eq(invoices.status, 'draft'));
+  const [drafts] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(invoices)
+    .where(eq(invoices.status, 'draft'));
   return {
     thisMonth: await sales(month, monthStart(today, 1)),
     lastMonth: await sales(monthStart(today, -1), month),

@@ -27,7 +27,10 @@ export async function createOrganisation(tx: Tx, input: { name: string; nameEn?:
     .where(eq(organisations.id, orgId));
 
   for (const { permissions, ...role } of defaultRoles) {
-    const [{ id }] = await tx.insert(roles).values({ orgId, ...role }).returning({ id: roles.id });
+    const [{ id }] = await tx
+      .insert(roles)
+      .values({ orgId, ...role })
+      .returning({ id: roles.id });
     await tx.insert(rolePermissions).values(permissions.map((permission) => ({ orgId, roleId: id, permission })));
   }
   await createDefaultTaxRates(tx, orgId);

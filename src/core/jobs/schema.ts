@@ -28,7 +28,9 @@ export const jobs = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true })
   },
   (t) => [
-    index('jobs_ready_idx').on(t.runAt).where(sql`status in ('queued', 'running')`),
+    index('jobs_ready_idx')
+      .on(t.runAt)
+      .where(sql`status in ('queued', 'running')`),
     index('jobs_org_idx').on(t.orgId, t.createdAt.desc()),
     pgPolicy('jobs_read', {
       for: 'select',

@@ -30,7 +30,14 @@ export async function openPaymentPage(tx: Tx, ctx: Context, invoiceId: string): 
   const [open] = await tx
     .select()
     .from(paymentLinks)
-    .where(and(eq(paymentLinks.invoiceId, invoiceId), eq(paymentLinks.status, 'open'), eq(paymentLinks.gateway, gateway.name), eq(paymentLinks.amount, balance.balance)));
+    .where(
+      and(
+        eq(paymentLinks.invoiceId, invoiceId),
+        eq(paymentLinks.status, 'open'),
+        eq(paymentLinks.gateway, gateway.name),
+        eq(paymentLinks.amount, balance.balance)
+      )
+    );
   if (open) return open.url;
 
   const id = crypto.randomUUID();
@@ -103,11 +110,15 @@ export async function syncPaymentPage(orgId: string, linkId: string) {
           gatewayRef: received.id
         })
         .returning();
-      await audit(tx, { orgId, userName: link.gateway }, {
-        action: 'payment.recorded',
-        entity: { type: 'invoice', id: invoice.id, label: invoice.number },
-        changes: { amount: { to: formatAmount(payment.amount, payment.currency) } }
-      });
+      await audit(
+        tx,
+        { orgId, userName: link.gateway },
+        {
+          action: 'payment.recorded',
+          entity: { type: 'invoice', id: invoice.id, label: invoice.number },
+          changes: { amount: { to: formatAmount(payment.amount, payment.currency) } }
+        }
+      );
       await notifyHolders(tx, orgId, 'payments.record', {
         type: 'payment_received',
         params: { number: invoice.number!, amount: formatAmount(received.amount, received.currency) },

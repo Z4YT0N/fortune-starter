@@ -218,7 +218,15 @@ export async function draftCreditNote(tx: Tx, ctx: Pick<Context, 'org' | 'user'>
       creditReason: null,
       // Only what a line says: its id and its amounts belong to the original.
       lines: open.map(({ productId, name, nameEn, description, quantity, unit, unitPrice, discountPercent, taxRateId }) => ({
-        productId, name, nameEn, description, quantity, unit, unitPrice, discountPercent, taxRateId
+        productId,
+        name,
+        nameEn,
+        description,
+        quantity,
+        unit,
+        unitPrice,
+        discountPercent,
+        taxRateId
       }))
     },
     { credit: { original, lineIds: open.map((line) => line.id) } }

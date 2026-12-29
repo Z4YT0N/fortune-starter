@@ -41,8 +41,7 @@ const LEASE_SECONDS = 300;
 const system = { system: true };
 
 /** 30 seconds, one minute, two, ... at most six hours, with some spread. */
-export const retryDelaySeconds = (attempt: number, spread = Math.random()) =>
-  Math.round(Math.min(30 * 2 ** (attempt - 1), 21_600) * (0.9 + spread * 0.2));
+export const retryDelaySeconds = (attempt: number, spread = Math.random()) => Math.round(Math.min(30 * 2 ** (attempt - 1), 21_600) * (0.9 + spread * 0.2));
 
 /** Takes the next due job. Two workers never get the same one: `skip locked` passes over claimed rows. */
 async function claim() {
@@ -114,6 +113,4 @@ export async function runDueJobs(definitions: Map<string, JobDefinition>, option
 
 /** Finished jobs are a log, not an archive. Failed ones stay until somebody deals with them. */
 export const deleteOldJobs = (days = 30) =>
-  withContext(system, (tx) =>
-    tx.delete(jobs).where(and(eq(jobs.status, 'done'), lt(jobs.finishedAt, new Date(Date.now() - days * 86_400_000))))
-  );
+  withContext(system, (tx) => tx.delete(jobs).where(and(eq(jobs.status, 'done'), lt(jobs.finishedAt, new Date(Date.now() - days * 86_400_000)))));

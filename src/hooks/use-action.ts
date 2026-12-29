@@ -18,7 +18,10 @@ export function useErrorText() {
       const params: Record<string, string | number> = { ...failure.params };
       // "What is missing" arrives as field names and is shown as labels.
       if (typeof params.fields === 'string') {
-        params.fields = params.fields.split(',').map((field) => fields(field as Parameters<typeof fields>[0])).join('، ');
+        params.fields = params.fields
+          .split(',')
+          .map((field) => fields(field as Parameters<typeof fields>[0]))
+          .join('، ');
       }
       return t(key, params as never);
     },
@@ -32,10 +35,7 @@ export function useErrorText() {
  *   const { run, pending } = useAction(archiveCustomer, { done: t('archived') });
  *   <Button disabled={pending} onClick={() => run({ ids })} />
  */
-export function useAction<Input, T>(
-  action: (input: Input) => Promise<ActionResult<T>>,
-  options: { done?: string; onSuccess?: (data: T) => void } = {}
-) {
+export function useAction<Input, T>(action: (input: Input) => Promise<ActionResult<T>>, options: { done?: string; onSuccess?: (data: T) => void } = {}) {
   const [pending, start] = useTransition();
   const errorText = useErrorText();
   const run = (input: Input) =>

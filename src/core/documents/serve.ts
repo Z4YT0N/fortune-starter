@@ -20,8 +20,7 @@ export type RenderTools = {
   inlineFonts: boolean;
 };
 
-export const documentSource = (type: string): DocumentSource | undefined =>
-  Object.assign({}, ...moduleServers.map((module) => module.documents ?? {}))[type];
+export const documentSource = (type: string): DocumentSource | undefined => Object.assign({}, ...moduleServers.map((module) => module.documents ?? {}))[type];
 
 export async function renderSource(tx: Tx, orgId: string, type: string, id: string, options: { inlineFonts: boolean }) {
   const source = documentSource(type);

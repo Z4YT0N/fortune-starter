@@ -17,6 +17,7 @@ import { quotationSettings } from './settings';
 export default {
   lists: [quotationsList],
   documents: { quotation: quotationDocument },
+  numbering: [{ kind: 'quotation', prefix: 'QUO-' }],
   jobs: [emailQuotation as JobDefinition],
   fileScopes: {
     quotations: async (tx, id) => (await tx.select({ id: quotations.id }).from(quotations).where(eq(quotations.id, id))).length > 0

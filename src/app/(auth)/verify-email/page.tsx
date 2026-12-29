@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { VerifyEmail } from '@/core/auth/forms';
+import { definePublicPage } from '@/core/context/define-page';
 
-export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
-  const { token } = await searchParams;
-  return token ? <VerifyEmail token={token} /> : redirect('/sign-in');
-}
+export default definePublicPage({ because: 'the token in the link is checked by the auth library' }, ({ search }) =>
+  search.token ? <VerifyEmail token={search.token} /> : redirect('/sign-in')
+);

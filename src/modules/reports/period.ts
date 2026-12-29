@@ -28,7 +28,8 @@ export function presetPeriod(preset: Preset, today: string): Period {
 /** The period in the address, or the last twelve months. At most ten years, so a typo cannot ask for a century. */
 export function readPeriod(search: Record<string, unknown>, today: string): Period {
   const { from, to } = search;
-  if (typeof from === 'string' && typeof to === 'string' && isDay(from) && isDay(to) && from <= to && Number(to.slice(0, 4)) - Number(from.slice(0, 4)) <= 10) return { from, to };
+  if (typeof from === 'string' && typeof to === 'string' && isDay(from) && isDay(to) && from <= to && Number(to.slice(0, 4)) - Number(from.slice(0, 4)) <= 10)
+    return { from, to };
   return presetPeriod('last_12_months', today);
 }
 

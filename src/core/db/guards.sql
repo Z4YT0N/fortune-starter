@@ -8,7 +8,7 @@ revoke update, delete on audit_log from app_user;
 --> statement-breakpoint
 revoke insert, update, delete on document_counters from app_user;
 --> statement-breakpoint
-grant update (prefix, with_year, padding) on document_counters to app_user;
+grant insert (org_id, kind, prefix, with_year, padding), update (prefix, with_year, padding) on document_counters to app_user;
 --> statement-breakpoint
 revoke insert, delete on members from app_user;
 --> statement-breakpoint

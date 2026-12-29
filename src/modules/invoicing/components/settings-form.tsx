@@ -8,7 +8,11 @@ import { z } from '@/lib/validation';
 import { saveInvoicingSettings } from '../actions';
 import type { InvoicingSettings } from '../settings';
 
-const days = (min: number, max: number) => z.string().regex(/^\d{1,3}$/, 'number').refine((value) => Number(value) >= min && Number(value) <= max, 'too_high');
+const days = (min: number, max: number) =>
+  z
+    .string()
+    .regex(/^\d{1,3}$/, 'number')
+    .refine((value) => Number(value) >= min && Number(value) <= max, 'too_high');
 const schema = z.object({ paymentTermDays: days(0, 365), terms: z.string().max(4000), overdueReminders: z.boolean(), reminderEveryDays: days(1, 90) });
 
 export function InvoicingSettingsForm({ values }: { values: InvoicingSettings }) {
@@ -27,7 +31,9 @@ export function InvoicingSettingsForm({ values }: { values: InvoicingSettings })
           <form.AppField name='paymentTermDays'>{(field) => <field.NumberField label={t('paymentTermDays')} />}</form.AppField>
         </div>
         <form.AppField name='terms'>{(field) => <field.TextareaField label={t('terms')} rows={3} />}</form.AppField>
-        <form.AppField name='overdueReminders'>{(field) => <field.SwitchField label={t('overdueReminders')} description={t('overdueRemindersText')} />}</form.AppField>
+        <form.AppField name='overdueReminders'>
+          {(field) => <field.SwitchField label={t('overdueReminders')} description={t('overdueRemindersText')} />}
+        </form.AppField>
         <form.Subscribe selector={(state) => state.values.overdueReminders}>
           {(on) =>
             on && (

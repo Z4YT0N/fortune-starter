@@ -171,15 +171,33 @@ export const LinesEditor = withForm({
                       {(net) => (
                         <div className='flex items-end md:h-8 md:items-center md:justify-end'>
                           <span className='me-2 text-xs text-muted-foreground md:hidden'>{t('lineTotal')}</span>
-                          {net !== undefined && <Money amount={net} currency={form.state.values.currency} locale={locale} hideCurrency className='font-medium' />}
+                          {net !== undefined && (
+                            <Money amount={net} currency={form.state.values.currency} locale={locale} hideCurrency className='font-medium' />
+                          )}
                         </div>
                       )}
                     </form.Subscribe>
                     <div className='col-span-2 flex justify-end md:col-span-1'>
-                      <Button type='button' variant='ghost' size='icon' onClick={() => setOpen(open === index ? null : index)} aria-expanded={open === index} aria-label={t('lineDetails')} title={t('lineDetails')}>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon'
+                        onClick={() => setOpen(open === index ? null : index)}
+                        aria-expanded={open === index}
+                        aria-label={t('lineDetails')}
+                        title={t('lineDetails')}
+                      >
                         <IconChevronDown className={cn('transition-transform', open === index && 'rotate-180')} />
                       </Button>
-                      <Button type='button' variant='ghost' size='icon' disabled={lines.state.value.length === 1} onClick={() => lines.removeValue(index)} aria-label={t('removeLine')} title={t('removeLine')}>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon'
+                        disabled={lines.state.value.length === 1}
+                        onClick={() => lines.removeValue(index)}
+                        aria-label={t('removeLine')}
+                        title={t('removeLine')}
+                      >
                         <IconTrash />
                       </Button>
                     </div>
@@ -201,7 +219,13 @@ export const LinesEditor = withForm({
                       {bilingual && (
                         <form.Field name={`lines[${index}].nameEn`}>
                           {(field) => (
-                            <Input value={field.state.value ?? ''} onChange={(event) => field.handleChange(event.target.value)} placeholder={t('itemEn')} aria-label={t('itemEn')} dir='ltr' />
+                            <Input
+                              value={field.state.value ?? ''}
+                              onChange={(event) => field.handleChange(event.target.value)}
+                              placeholder={t('itemEn')}
+                              aria-label={t('itemEn')}
+                              dir='ltr'
+                            />
                           )}
                         </form.Field>
                       )}

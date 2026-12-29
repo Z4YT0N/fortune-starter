@@ -12,7 +12,7 @@ export default definePage({ permission: null }, async ({ ctx }) => {
   const blocks = moduleServers
     .flatMap((module) => module.overview ?? [])
     .filter((block) => ctx.can(block.permission))
-    .sort((a, b) => a.order - b.order);
+    .toSorted((a, b) => a.order - b.order);
   return (
     <>
       <PageHeader title={t('hello', { name: ctx.user.name.split(' ')[0] })} />

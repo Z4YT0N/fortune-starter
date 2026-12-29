@@ -16,6 +16,7 @@ import { log } from '../log';
 import { members } from '../organisations/schema';
 import { limitRate } from '../rate-limit';
 import { sendAuthEmail } from './emails';
+import { knownAddress } from './user-agent';
 import * as tables from './schema';
 
 /**
@@ -110,6 +111,15 @@ function createAuth() {
           });
         }
         return { context: { ...ctx, body: { ...ctx.body, email: address } } };
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        const user = ctx.context.session?.user;
+        if (!user || ctx.context.returned instanceof APIError) return;
+        // Confirming a code while already signed in is the last step of switching the second factor on.
+        const turnedOn = ctx.path === '/two-factor/verify-totp' && !user.twoFactorEnabled;
+        const action = turnedOn ? 'account.two_factor_enabled' : ACCOUNT_EVENTS[ctx.path];
+        if (action) await auditForUser(user, action);
+        if (ctx.path === '/change-password') later(() => sendAuthEmail('passwordChanged', user, { locale: localeOf(user) }));
       })
     },
     databaseHooks: {
@@ -122,7 +132,7 @@ function createAuth() {
           },
           after: async (session) => {
             const [user] = await rawDb().select().from(tables.users).where(eq(tables.users.id, session.userId));
-            if (user) await auditForUser(user, 'account.signed_in', session.ipAddress);
+            if (user) await auditForUser(user, 'account.signed_in', knownAddress(session.ipAddress));
           }
         }
       }
@@ -130,6 +140,11 @@ function createAuth() {
     plugins: [twoFactor({ issuer: appConfig.nameEn }), nextCookies()]
   });
 }
+
+const ACCOUNT_EVENTS: Record<string, string> = {
+  '/change-password': 'account.password_changed',
+  '/two-factor/disable': 'account.two_factor_disabled'
+};
 
 let instance: ReturnType<typeof createAuth> | undefined;
 /** Created on first use: `next build` must work without secrets. */

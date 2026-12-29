@@ -43,10 +43,7 @@ export function defineRoute(
  * Route handler without sign-in: webhooks, health checks, scheduled calls. `because` says how the caller
  * is trusted, and makes the choice visible in review.
  */
-export function definePublicRoute(
-  options: { because: string },
-  handler: (args: { request: Request; params: Record<string, string> }) => Promise<Response>
-) {
+export function definePublicRoute(options: { because: string }, handler: (args: { request: Request; params: Record<string, string> }) => Promise<Response>) {
   return async function route(request: Request, args: RouteArgs) {
     try {
       return await handler({ request, params: await args.params });
