@@ -22,7 +22,8 @@
     "yes": "Yes",
     "no": "No",
     "viewAll": "View all",
-    "none": "None"
+    "none": "None",
+    "comma": ", "
   },
   "shell": {
     "menu": "Menu",

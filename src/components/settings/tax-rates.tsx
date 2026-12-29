@@ -43,7 +43,7 @@ export function TaxRates({ rates }: { rates: TaxRate[] }) {
                 {t(`taxCategories.${rate.category}`)}
                 {rate.reasonCode && (
                   <>
-                    {'، '}
+                    {common('comma')}
                     <Ltr>{rate.reasonCode}</Ltr>
                   </>
                 )}

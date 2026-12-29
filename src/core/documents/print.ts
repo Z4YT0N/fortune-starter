@@ -80,6 +80,14 @@ const L = {
   phone: ['هاتف', 'Tel']
 } satisfies Record<string, Label>;
 
+/**
+ * On a screen narrower than the paper the page shrinks until it fits. In steps of 20 pixels, because the page has no
+ * scripts. Printing and PDF files are not affected.
+ */
+const FIT = Array.from({ length: 27 }, (_, step) => 820 - step * 20)
+  .map((width) => `@media screen and (max-width:${width}px){body{zoom:${((width - 20) / 794).toFixed(3)};margin:0 auto;box-shadow:none}}`)
+  .join('\n');
+
 export const DOCUMENT_CSS = `
 @page{size:A4;margin:12mm 12mm 16mm;@bottom-center{content:counter(page) " / " counter(pages);font:9px 'Doc Latin',sans-serif;color:#777}}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -87,7 +95,7 @@ html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font:400 11.5px/1.65 'Doc Latin','Doc Arabic',Tahoma,sans-serif;color:#1b1f20;background:#fff;font-variant-numeric:tabular-nums}
 b,th,h1,h2{font-weight:600}
 bdi{unicode-bidi:isolate}
-.en{display:block;font-size:.8em;line-height:1.4;color:#6a7072;font-weight:400}
+.en{display:block;text-align:-webkit-match-parent;text-align:match-parent;font-size:.8em;line-height:1.4;color:#6a7072;font-weight:400}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:10mm;padding-bottom:5mm;border-bottom:2.5px solid var(--brand)}
 .head img{max-height:18mm;max-width:48mm;display:block}
 .company{display:flex;gap:4mm;align-items:center}
@@ -125,7 +133,7 @@ tr{break-inside:avoid}
 .footer{margin-top:6mm;padding-top:2.5mm;border-top:1px solid #e3e6e6;color:#565c5e;font-size:10px;text-align:center;white-space:pre-line}
 .mark{position:fixed;inset:0;display:grid;place-items:center;font-size:92px;font-weight:600;color:#000;opacity:.055;transform:rotate(-24deg);pointer-events:none}
 @media screen{html{background:#e9ebeb}body{width:210mm;min-height:297mm;margin:6mm auto;padding:12mm;box-shadow:0 1px 6px rgb(0 0 0/.18)}}
-@media screen and (max-width:230mm){body{width:auto;min-width:190mm;margin:0;box-shadow:none}}
+${FIT}
 `;
 
 /**
@@ -135,7 +143,7 @@ tr{break-inside:avoid}
 export async function renderDocument(doc: PrintDocument, settings: DocumentSettings, options: { inlineFonts: boolean }): Promise<string> {
   const both = settings.language === 'bilingual';
   const bank = doc.bank ?? settings;
-  const label = ([ar, en]: Label) => (both ? html`${ar}<span class="en" dir="ltr" style="text-align:start">${en}</span>` : html`${ar}`);
+  const label = ([ar, en]: Label) => (both ? html`${ar}<span class="en" dir="ltr">${en}</span>` : html`${ar}`);
   const line = ([ar, en]: Label) => (both ? html`${ar} <span class="muted" dir="ltr">${en}</span>` : html`${ar}`);
   const ltr = (value: string) => html`<bdi dir="ltr">${value}</bdi>`;
   const money = (amount: number, currency = doc.currency) => ltr(formatAmount(amount, currency));
@@ -231,7 +239,7 @@ export async function renderDocument(doc: PrintDocument, settings: DocumentSetti
                   <td class="muted">${index + 1}</td>
                   <td>
                     <bdi>${isolateNumbers(item.name)}</bdi
-                    >${both && item.nameEn ? html`<span class="en" dir="ltr" style="text-align:end">${item.nameEn}</span>` : ''}${item.description ? html`<div class="desc"><bdi>${isolateNumbers(item.description)}</bdi></div>` : ''}
+                    >${both && item.nameEn ? html`<span class="en" dir="ltr">${item.nameEn}</span>` : ''}${item.description ? html`<div class="desc"><bdi>${isolateNumbers(item.description)}</bdi></div>` : ''}
                   </td>
                   <td class="n">${ltr(formatQuantity(item.quantity))} <span class="muted">${item.unit}</span></td>
                   <td class="n">${ltr(formatPrice(item.unitPrice))}</td>

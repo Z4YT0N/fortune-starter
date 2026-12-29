@@ -126,7 +126,7 @@ export function RoleMatrix({ roles, held, canManage }: { roles: Role[]; held: st
           </tbody>
         </table>
       </div>
-      <div className='sticky bottom-0 flex min-h-13 items-center gap-2 rounded-b-lg border-t bg-card px-4 py-2'>
+      <div className='sticky bottom-0 z-20 flex min-h-13 items-center gap-2 rounded-b-lg border-t bg-card px-4 py-2'>
         <p className='text-sm text-muted-foreground'>{t('ownerNote')}</p>
         {changed.length > 0 && (
           <span className='ms-auto flex gap-2'>

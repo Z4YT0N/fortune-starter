@@ -30,8 +30,8 @@ export async function ReceivablesOverview({ ctx }: { ctx: Context }) {
   const total = owed.current + owed.d30 + owed.d60 + owed.older;
   const money = (amount: number) => <Money amount={amount} currency={ctx.org.baseCurrency} locale={ctx.locale} />;
   const tiles = [
-    { label: `${t('sales')}، ${t('thisMonth')}`, value: money(figures.thisMonth), href: `/invoices?from=${today.slice(0, 7)}-01` },
-    { label: `${t('sales')}، ${t('lastMonth')}`, value: money(figures.lastMonth) },
+    { label: t('salesThisMonth'), value: money(figures.thisMonth), href: `/invoices?from=${today.slice(0, 7)}-01` },
+    { label: t('salesLastMonth'), value: money(figures.lastMonth) },
     { label: t('collected'), value: money(figures.collected), href: `/payments?from=${today.slice(0, 7)}-01` },
     { label: t('drafts'), value: figures.drafts, href: '/invoices?state=draft' }
   ];

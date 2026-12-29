@@ -199,7 +199,7 @@ export function DayPicker({
           />
         }
       >
-        {value ? <bdi dir='ltr'>{formatDay(value)}</bdi> : (placeholder ?? t('chooseDay'))}
+        {value ? <bdi dir='ltr'>{formatDay(value)}</bdi> : <span className='truncate'>{placeholder ?? t('chooseDay')}</span>}
         <IconCalendar className='opacity-60' />
       </PopoverTrigger>
       <PopoverContent className='w-auto' align='start'>

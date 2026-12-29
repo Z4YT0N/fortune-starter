@@ -29,7 +29,7 @@ export default definePage({ permission: 'customers.read' }, async ({ ctx, params
   const canWrite = ctx.can('customers.write');
   const panels = moduleServers.flatMap((module) => module.customerPanels ?? []).filter((panel) => ctx.can(panel.permission));
   const ltr = (value: string | null) => value && <Ltr>{value}</Ltr>;
-  const address = [customer.buildingNo, customer.street, customer.district, customer.city, customer.postalCode].filter(Boolean).join('، ');
+  const address = [customer.buildingNo, customer.street, customer.district, customer.city, customer.postalCode].filter(Boolean).join(common('comma'));
 
   return (
     <>
@@ -60,7 +60,10 @@ export default definePage({ permission: 'customers.read' }, async ({ ctx, params
               { label: t('fields.email'), value: ltr(customer.email) },
               { label: t('fields.vatNumber'), value: ltr(customer.vatNumber) },
               { label: customer.idScheme ? t(`idSchemes.${customer.idScheme as 'CRN'}`) : t('fields.idNumber'), value: ltr(customer.idNumber) },
-              { label: t('sections.address'), value: address && `${address}${customer.country !== 'SA' ? `، ${countries(customer.country as 'AE')}` : ''}` },
+              {
+                label: t('sections.address'),
+                value: address && `${address}${customer.country !== 'SA' ? `${common('comma')}${countries(customer.country as 'AE')}` : ''}`
+              },
               { label: t('fields.notes'), value: customer.notes }
             ]}
           />

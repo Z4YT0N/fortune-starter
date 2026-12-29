@@ -11,6 +11,7 @@ type Failure = Extract<ActionResult<unknown>, { ok: false }>;
 export function useErrorText() {
   const t = useTranslations('errors');
   const fields = useTranslations('partyFields');
+  const comma = useTranslations('common')('comma');
   return useCallback(
     (failure: Pick<Failure, 'error' | 'params'>) => {
       const key = failure.error as Parameters<typeof t>[0];
@@ -21,11 +22,11 @@ export function useErrorText() {
         params.fields = params.fields
           .split(',')
           .map((field) => fields(field as Parameters<typeof fields>[0]))
-          .join('، ');
+          .join(comma);
       }
       return t(key, params as never);
     },
-    [t, fields]
+    [t, fields, comma]
   );
 }
 

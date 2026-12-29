@@ -55,9 +55,9 @@ export default definePage({ permission: 'invoices.read' }, async ({ ctx, params 
   return (
     <>
       <PageHeader
-        title={invoice.number ? <Ltr>{invoice.number}</Ltr> : t(invoice.kind === 'credit_note' ? 'editCredit' : 'draft')}
+        title={invoice.number ? <Ltr>{invoice.number}</Ltr> : t(invoice.kind === 'credit_note' ? 'draftCredit' : 'draftInvoice')}
         back={{ href: '/invoices', label: t('title') }}
-        meta={<InvoiceStateTag state={state} />}
+        meta={!isDraft && <InvoiceStateTag state={state} />}
       >
         <DocumentButtons url={url} />
         {isDraft ? (

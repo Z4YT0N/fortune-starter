@@ -69,11 +69,11 @@ const Actor = ({ name, email }: { name: string; email: string | null }) => (
   </>
 );
 
-const show = (value: unknown): string =>
+const show = (value: unknown, comma: string): string =>
   value === null || value === undefined || value === ''
     ? '-'
     : Array.isArray(value)
-      ? value.map(show).join('، ') || '-'
+      ? value.map((item) => show(item, comma)).join(comma) || '-'
       : typeof value === 'object'
         ? JSON.stringify(value)
         : String(value);
@@ -81,13 +81,14 @@ const show = (value: unknown): string =>
 function Changes({ changes }: { changes: AuditChanges }) {
   const t = useTranslations('audit');
   const party = useTranslations('partyFields');
+  const comma = useTranslations('common')('comma');
   const label = (key: string) =>
     t.has(`fields.${key}` as 'fields.total') ? t(`fields.${key}` as 'fields.total') : party.has(key as 'name') ? party(key as 'name') : key;
   const entries = Object.entries(changes);
   return (
     <Popover>
       <PopoverTrigger render={<Button variant='ghost' size='sm' className='-ms-2.5 max-w-56 justify-start font-normal' />}>
-        <span className='truncate'>{entries.map(([key]) => label(key)).join('، ')}</span>
+        <span className='truncate'>{entries.map(([key]) => label(key)).join(comma)}</span>
       </PopoverTrigger>
       <PopoverContent align='start' className='max-h-80 w-96 max-w-[90vw] overflow-auto p-0'>
         <table className='w-full text-sm'>
@@ -105,10 +106,10 @@ function Changes({ changes }: { changes: AuditChanges }) {
                   {label(key)}
                 </th>
                 <td className='px-3 py-1.5 break-words text-muted-foreground'>
-                  <Name>{show(change.from)}</Name>
+                  <Name>{show(change.from, comma)}</Name>
                 </td>
                 <td className='px-3 py-1.5 break-words'>
-                  <Name>{show(change.to)}</Name>
+                  <Name>{show(change.to, comma)}</Name>
                 </td>
               </tr>
             ))}
