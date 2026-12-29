@@ -67,7 +67,8 @@
     "unicorn/consistent-function-scoping": "off",
     "import/no-named-as-default-member": "off",
     "no-underscore-dangle": "off",
-    "jsx-a11y/control-has-associated-label": "off"
+    "jsx-a11y/control-has-associated-label": "off",
+    "unicorn/require-module-specifiers": "off"
   },
   "overrides": [
     {

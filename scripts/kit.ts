@@ -111,7 +111,8 @@ function deleteModule({ key, routes }: Manifest) {
             .trimStart() +
           end
       );
-    write(file, text);
+    // A file without a single export is not a module any more.
+    write(file, /^export /m.test(text) ? text : `${text.trimEnd()}\nexport {};\n`);
   }
   return functions;
 }
@@ -200,9 +201,14 @@ function init() {
   console.log(`Modules: ${installed().join(', ') || 'none'}. Next: pnpm dev, and in a second terminal pnpm db:seed.\n`);
 }
 
+/** The edits above are made on text; this puts them in the project's format. */
+const format = () =>
+  execFileSync(process.execPath, ['node_modules/oxfmt/bin/oxfmt', '--write', 'src', 'project.json'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+
 const [command, ...rest] = process.argv.slice(2);
 if (import.meta.filename === path.resolve(process.argv[1] ?? '')) {
   if (command === 'init') init();
   else if (command === 'remove' && rest.length) removeModules(rest);
   else stop('Usage:\n  pnpm kit init                 apply project.json\n  pnpm kit remove <module>...   take modules out');
+  format();
 }

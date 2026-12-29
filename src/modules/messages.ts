@@ -13,7 +13,9 @@ export type ModuleMessages = {
   reports: typeof reports;
 };
 
-const loaders: Record<keyof ModuleMessages, (locale: Locale) => Promise<{ default: unknown }>> = {
+type Load = (locale: Locale) => Promise<{ default: unknown }>;
+
+const loaders: Record<keyof ModuleMessages, Load> = {
   customers: (locale) => import(`./customers/messages/${locale}.json`),
   catalog: (locale) => import(`./catalog/messages/${locale}.json`),
   quotations: (locale) => import(`./quotations/messages/${locale}.json`),
@@ -22,6 +24,6 @@ const loaders: Record<keyof ModuleMessages, (locale: Locale) => Promise<{ defaul
 };
 
 export async function moduleMessages(locale: Locale): Promise<ModuleMessages> {
-  const entries = await Promise.all(Object.entries(loaders).map(async ([key, load]) => [key, (await load(locale)).default]));
+  const entries = await Promise.all(Object.entries<Load>(loaders).map(async ([key, load]) => [key, (await load(locale)).default]));
   return Object.fromEntries(entries);
 }

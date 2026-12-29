@@ -20,6 +20,12 @@ export const isListening = (port: number) =>
 /** Starts the server, or joins one that is already running on the port. Returns a stop function. */
 export async function startLocalPostgres(options: { dir: string; port: number; database: string; fresh?: boolean }) {
   const dir = path.resolve(options.dir);
+  // Windows programs cannot open paths over 260 characters, and Postgres then fails with a misleading error.
+  if (process.platform === 'win32' && process.cwd().length > 90) {
+    throw new Error(
+      `The path of this project is too long for Postgres on Windows: ${process.cwd()}\nMove it to a folder with a shorter path, such as C:\\work\\my-project.`
+    );
+  }
   const server = new EmbeddedPostgres({
     databaseDir: dir,
     port: options.port,
