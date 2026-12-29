@@ -22,9 +22,9 @@ sql -d "$into" -c "do \$\$ begin if not exists (select 1 from pg_roles where rol
 pg pg_restore -U postgres -d "$into" --exit-on-error --single-transaction < "$from/database.dump"
 
 if [ "$into" = "$DATABASE" ]; then
-  compose run --rm --no-deps -T --entrypoint tar app -C /data -xz < "$from/files.tar.gz"
+  compose run --rm --no-deps -T --entrypoint tar tools -C /data -xz < "$from/files.tar.gz"
   # Creates the app's login again and applies migrations newer than the backup.
-  compose run --rm --no-deps app node tools/migrate.mjs
+  compose run --rm --no-deps tools node tools/migrate.mjs
 fi
 
 unprotected=$(sql -d "$into" -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity")

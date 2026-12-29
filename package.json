@@ -19,7 +19,8 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx --tsconfig tsconfig.scripts.json scripts/seed.ts",
     "create-admin": "tsx --tsconfig tsconfig.scripts.json scripts/create-admin.ts",
-    "kit": "tsx scripts/kit.ts"
+    "kit": "tsx scripts/kit.ts",
+    "check:guide": "tsx scripts/check-guide.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

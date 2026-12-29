@@ -14,7 +14,7 @@ tables=$(pg pg_restore --list < "$target/database.dump" | grep -c 'TABLE DATA')
 [ "$tables" -gt 5 ] || { echo "the dump holds only $tables tables" >&2; exit 1; }
 
 # Files kept in S3 are not here; protect that bucket with versioning.
-compose run --rm --no-deps -T --entrypoint tar app -C /data -cz files > "$target/files.tar.gz"
+compose run --rm --no-deps -T --entrypoint tar tools -C /data -cz files > "$target/files.tar.gz"
 gzip -t "$target/files.tar.gz"
 (cd "$target" && sha256sum database.dump files.tar.gz > SHA256SUMS)
 

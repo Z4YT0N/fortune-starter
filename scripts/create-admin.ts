@@ -33,6 +33,8 @@ const { rows } = await owner.query<{ org: string; role: string }>(
   'select o.id as org, r.id as role from organisations o join roles r on r.org_id = o.id and r.is_owner order by o.created_at limit 1'
 );
 
+// The rest works as the app does, and the app refuses to run while it can see the owner's login.
+delete process.env.DATABASE_MIGRATION_URL;
 const { closeDb } = await import('@/core/db/client');
 try {
   const name = await ask('Name', values.name);

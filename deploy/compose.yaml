@@ -38,6 +38,17 @@ services:
         max-size: 20m
         max-file: "5"
 
+  # Migrations and command-line tools. Only this service knows the database owner; the app must not, and
+  # refuses to start if it does. It runs when a script calls it and is gone afterwards.
+  tools:
+    image: ${IMAGE:?}:${TAG:?}
+    profiles: [tools]
+    env_file: app.env
+    environment:
+      DATABASE_MIGRATION_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/${DATABASE}
+    volumes:
+      - files:/data
+
 volumes:
   db:
   files:

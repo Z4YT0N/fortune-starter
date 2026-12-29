@@ -59,13 +59,13 @@ async function startServer(owner: string, database: string) {
   mkdirSync(data, { recursive: true });
   const env: NodeJS.ProcessEnv = {
     ...process.env,
+    DATABASE_MIGRATION_URL: undefined,
     NODE_ENV: 'production',
     APP_URL,
     PORT: String(PORT),
     HOSTNAME: '127.0.0.1',
     AUTH_SECRET: 'only-for-tests-only-for-tests-only-for-tests',
     DATABASE_URL: appUrl.toString(),
-    DATABASE_MIGRATION_URL: ownerUrl.toString(),
     ALLOW_LOCAL_DRIVERS: 'true',
     EMAIL_DRIVER: 'local',
     WHATSAPP_DRIVER: 'local',
@@ -77,9 +77,11 @@ async function startServer(owner: string, database: string) {
   };
   const run = (args: string[], options: { cwd?: string; env: NodeJS.ProcessEnv }) =>
     execFileSync(process.execPath, args, { stdio: ['ignore', 'ignore', 'inherit'], ...options });
-  run(['tools/migrate.mjs'], { cwd: RELEASE, env });
+  // Only the tools get the owner's login, as on a server.
+  const toolsEnv = { ...env, DATABASE_MIGRATION_URL: ownerUrl.toString() };
+  run(['tools/migrate.mjs'], { cwd: RELEASE, env: toolsEnv });
   run(['node_modules/tsx/dist/cli.mjs', '--tsconfig', 'tsconfig.scripts.json', 'scripts/seed.ts'], {
-    env: { ...env, NODE_ENV: 'test', SEED_PASSWORD: PASSWORD }
+    env: { ...toolsEnv, NODE_ENV: 'test', SEED_PASSWORD: PASSWORD }
   });
 
   const log = createWriteStream(path.join(data, 'server.log'));

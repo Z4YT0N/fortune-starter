@@ -17,14 +17,13 @@ cat > app.env <<ENV
 APP_URL=http://localhost:3300
 AUTH_SECRET=$(openssl rand -base64 48)
 DATABASE_URL=postgres://smoke:smoke-app@db:5432/smoke
-DATABASE_MIGRATION_URL=postgres://postgres:smoke-owner@db:5432/smoke
 ALLOW_LOCAL_DRIVERS=true
 ENV
 set -a; . ./.env; set +a
 compose() { TAG=$(cat .current) docker compose -f compose.yaml "$@"; }
 
 ALLOW_DIRTY=yes ./deploy.sh
-compose run --rm --no-deps -e ADMIN_PASSWORD=smoke-password-1 app node tools/create-admin.mjs --name Owner --email owner@example.test --org "Smoke Co"
+compose run --rm --no-deps -e ADMIN_PASSWORD=smoke-password-1 tools node tools/create-admin.mjs --name Owner --email owner@example.test --org "Smoke Co"
 
 sign_in() {
   curl -fsS -c cookies -H 'content-type: application/json' -H 'origin: http://localhost:3300' \
@@ -32,6 +31,7 @@ sign_in() {
   curl -fsS -b cookies http://localhost:3300/team | grep -q owner@example.test
 }
 sign_in && echo "signed in"
+compose exec -T app printenv | grep -q MIGRATION && { echo "the app knows the database owner" >&2; exit 1; } || echo "the app does not know the owner"
 
 # PDF inside the container: the program and its fonts are there.
 compose exec -T app node -e "

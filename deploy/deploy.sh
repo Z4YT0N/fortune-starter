@@ -21,7 +21,7 @@ compose up -d --wait db
 if [ -n "$previous" ]; then ./backup.sh; fi
 
 say "migrating"
-compose run --rm --no-deps app node tools/migrate.mjs
+compose run --rm --no-deps tools node tools/migrate.mjs
 
 healthy() {
   for _ in $(seq 1 40); do
