@@ -72,7 +72,7 @@ try {
     console.log(`${process.env.APP_URL}/invite/${token}`);
   } else {
     const org = await ask('Company name', values.org);
-    const orgEn = await ask('Company name in English (may stay empty)', values['org-en']);
+    const orgEn = process.stdin.isTTY ? await ask('Company name in English (may stay empty)', values['org-en']) : values['org-en'];
     const password = await askPassword();
     if (password.length < 10) throw new Error('The password needs at least 10 characters.');
     const { createOwner } = await import('./lib/accounts');
