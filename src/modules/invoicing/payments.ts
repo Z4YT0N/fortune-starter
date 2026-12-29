@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, inArray, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { env } from '@/config/env';
 import { audit } from '@/core/audit/audit';
@@ -28,7 +28,9 @@ export async function balanceOf(tx: Tx, invoiceId: string) {
 export async function openPaymentPage(ctx: Context, invoiceId: string): Promise<string> {
   const gateway = paymentGateway();
   if (!gateway) throw new AppError('online_payment_off');
-  await closeStalePages(ctx.org.id, invoiceId);
+  // A page the gateway does not want to close must not stop the invoice from being paid. Money that still arrives there
+  // is kept as a receipt.
+  await closeStalePages(ctx.org.id, invoiceId).catch((err) => log.warn({ err, invoice: invoiceId }, 'an old payment page could not be closed'));
 
   const reserved = await withOrg(ctx, async (tx) => {
     const invoice = await invoiceById(tx, invoiceId);
@@ -94,21 +96,19 @@ export async function openPaymentPage(ctx: Context, invoiceId: string): Promise<
 /**
  * Asks the gateway what happened to a payment page and records money that arrived. Called by the
  * notification address and by the refresh button; safe to call any number of times, because a gateway
- * payment number is unique per organisation.
+ * payment number is unique per organisation. A closed page is asked as well: a customer who had already started can
+ * still have paid.
  */
 export async function syncPaymentPage(orgId: string, linkId: string) {
   const system = { system: true, orgId };
   const [link] = await withContext(system, (tx) => tx.select().from(paymentLinks).where(eq(paymentLinks.id, linkId)));
   const gateway = paymentGateway();
-  if (!link || link.status !== 'open' || gateway?.name !== link.gateway) return;
-  const status = await gateway.status(link.gatewayRef!);
+  if (!link?.gatewayRef || gateway?.name !== link.gateway) return;
+  const status = await gateway.status(link.gatewayRef);
   if (status.state === 'open' && !status.payments.length) return;
 
   await withContext(system, async (tx) => {
     const invoice = await lockInvoice(tx, link.invoiceId);
-    // Another call may have finished the same page while this one asked the gateway.
-    const [now] = await tx.select({ status: paymentLinks.status }).from(paymentLinks).where(eq(paymentLinks.id, link.id));
-    if (now.status !== 'open') return;
     const [org] = await tx.select({ timezone: organisations.timezone }).from(organisations).where(eq(organisations.id, orgId));
     for (const received of status.payments) {
       const receipt = {
@@ -169,7 +169,13 @@ export async function syncPaymentPage(orgId: string, linkId: string) {
         href: `/invoices/${invoice.id}`
       });
     }
-    if (status.state !== 'open') await tx.update(paymentLinks).set({ status: status.state }).where(eq(paymentLinks.id, link.id));
+    // Never back to open: another call may have closed the page while this one asked the gateway.
+    const from = status.state === 'paid' ? (['open', 'closed'] as const) : (['open'] as const);
+    if (status.state !== 'open')
+      await tx
+        .update(paymentLinks)
+        .set({ status: status.state })
+        .where(and(eq(paymentLinks.id, link.id), inArray(paymentLinks.status, from)));
   });
 }
 
@@ -193,6 +199,8 @@ export async function closeStalePages(orgId: string, invoiceId: string) {
   for (const link of await openPages()) {
     if (gateway?.name !== link.gateway) continue;
     await gateway.cancelPage(link.gatewayRef!);
+    // Somebody may have paid in the moment before.
+    await syncPaymentPage(orgId, link.id);
     await withContext(system, (tx) =>
       tx
         .update(paymentLinks)

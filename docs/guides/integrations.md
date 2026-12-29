@@ -32,6 +32,9 @@ key. A forged call therefore changes nothing. When the amount due changes, a job
 amount. If money arrives that does not fit the invoice, the people who record payments get a notification, and the
 invoice shows it until somebody marks it as handled.
 
+There is one gateway account for the whole installation. With `organisations: "multi"` every company's customers would pay
+into it, so give each company its own key first.
+
 ## Files
 
 Files are private. `/api/files/<id>` checks the permission of the record they belong to. With S3 the browser uploads

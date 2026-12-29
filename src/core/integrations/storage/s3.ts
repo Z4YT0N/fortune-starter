@@ -1,6 +1,7 @@
 import 'server-only';
 import { AwsClient } from 'aws4fetch';
 import { env } from '@/config/env';
+import { AppError } from '@/core/errors';
 import type { FileStorage } from './index';
 
 /**
@@ -39,6 +40,8 @@ export function s3Storage(): FileStorage {
     async read(key) {
       const response = await request(key, { method: 'GET' });
       if (response.status === 404 || !response.body) return null;
+      // `fetch` would unpack it: a small file that was checked could become gigabytes in memory.
+      if (response.headers.get('content-encoding')) throw new AppError('file_type');
       const version = response.headers.get('etag');
       // Without it nobody would notice content that was replaced after the check.
       if (!version) throw new Error('The file store sends no ETag');

@@ -23,6 +23,8 @@ try {
   if (count) console.log(`Applied ${count} new migration${count === 1 ? '' : 's'}.`);
 } catch (error) {
   await stopDatabase();
+  // `pnpm kit init` and `pnpm db:baseline` rebuild the migrations; a database from before does not fit them.
+  if (LOCAL_POSTGRES === 'true') console.error('\nThe migrations could not be applied to the local database. If it holds only test data, delete the folder .data and start again.\n');
   throw error;
 }
 

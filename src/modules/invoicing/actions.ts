@@ -1,9 +1,10 @@
 'use server';
 
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import { withOrg } from '@/core/context/context';
 import { defineAction, defineLongAction } from '@/core/context/define-action';
 import { AppError } from '@/core/errors';
+import { SENDING } from '@/core/documents/settings';
 import { whatsappNumber } from '@/core/integrations/whatsapp';
 import { enqueue } from '@/core/jobs/jobs';
 import { notifyHolders } from '@/core/notifications/notify';
@@ -109,7 +110,7 @@ export const voidPayment = defineAction(
 );
 
 export const sendInvoice = defineAction(
-  { permission: 'invoices.issue', input: z.object({ id: id(), channel: z.enum(['email', 'whatsapp']) }) },
+  { permission: 'invoices.issue', limit: SENDING, input: z.object({ id: id(), channel: z.enum(['email', 'whatsapp']) }) },
   async ({ ctx, tx, input, audit }) => {
     const invoice = await invoiceById(tx, input.id);
     if (!invoice || invoice.status !== 'issued') throw new AppError('not_found');
@@ -127,13 +128,13 @@ export const createPaymentLink = defineLongAction({ permission: 'payments.record
   url: await openPaymentPage(ctx, input.id)
 }));
 
-/** Asks the gateway about every open page of this invoice, for when a notification got lost. */
+/** Asks the gateway about every page of this invoice, for when a notification got lost. */
 export const refreshPayments = defineLongAction({ permission: 'payments.record', input: byId, limit: GATEWAY }, async ({ ctx, input }) => {
   const links = await withOrg(ctx, (tx) =>
     tx
       .select({ id: paymentLinks.id })
       .from(paymentLinks)
-      .where(and(eq(paymentLinks.invoiceId, input.id), eq(paymentLinks.status, 'open')))
+      .where(and(eq(paymentLinks.invoiceId, input.id), ne(paymentLinks.status, 'paid')))
   );
   for (const link of links) await syncPaymentPage(ctx.org.id, link.id);
 });

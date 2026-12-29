@@ -1,3 +1,4 @@
+import { hashPassword } from 'better-auth/crypto';
 import { eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { withContext } from '@/core/db/client';
@@ -154,6 +155,55 @@ describe('signing in', () => {
     await invite(member.email, await newRole(org.orgId, []));
     expect(await may(member.userId)).toBe(true);
     expect(await may((await newUser()).userId)).toBe(false);
+  });
+});
+
+describe('passwords', () => {
+  const post = async (path: string, body: object, from: string, cookie = '') => {
+    const { auth } = await import('@/core/auth/auth');
+    const headers = { 'content-type': 'application/json', origin: 'http://localhost:3000', 'x-forwarded-for': from, cookie };
+    return auth().handler(new Request(`http://localhost:3000/api/auth${path}`, { method: 'POST', headers, body: JSON.stringify(body) }));
+  };
+  const withPassword = async (password: string) => {
+    const user = await newMember(org.orgId, []);
+    const hash = await hashPassword(password);
+    await ownerQuery(`insert into accounts (user_id, account_id, provider_id, password) values ($1, $3, 'credential', $2)`, [user.userId, hash, user.userId]);
+    return user;
+  };
+
+  it('a stranger who tries to guess one cannot keep the owner out', async () => {
+    const { email } = await withPassword('right-password-1');
+    const guess = async () => (await post('/sign-in/email', { email, password: 'wrong-password' }, '203.0.113.9')).status;
+    for (let attempt = 0; attempt < 10; attempt++) expect(await guess()).toBe(401);
+    expect(await guess()).toBe(429);
+    for (let attempt = 0; attempt < 4; attempt++) await post('/request-password-reset', { email }, '203.0.113.9');
+    expect((await post('/sign-in/email', { email, password: 'right-password-1' }, '198.51.100.7')).status).toBe(200);
+    expect((await post('/request-password-reset', { email }, '198.51.100.7')).status).toBe(200);
+  });
+
+  it('a new one makes every older reset link useless', async () => {
+    const { email, userId } = await withPassword('first-password-1');
+    const links = async () =>
+      (await ownerQuery<{ identifier: string }>(`select identifier from verifications where value = $1`, [userId])).rows.map(
+        (row) => row.identifier.split(':')[1]
+      );
+    const from = '198.51.100.8';
+    await post('/request-password-reset', { email }, from);
+    const [older] = await links();
+    await post('/request-password-reset', { email }, from);
+    const newer = (await links()).find((token) => token !== older)!;
+    expect((await post('/reset-password', { newPassword: 'second-password-2', token: newer }, from)).status).toBe(200);
+    expect((await post('/reset-password', { newPassword: 'attacker-password', token: older }, from)).status).toBe(400);
+
+    await post('/request-password-reset', { email }, from);
+    const [waiting] = await links();
+    const signedIn = await post('/sign-in/email', { email, password: 'second-password-2' }, from);
+    const cookie = signedIn.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ');
+    expect((await post('/change-password', { currentPassword: 'second-password-2', newPassword: 'third-password-3' }, from, cookie)).status).toBe(200);
+    expect((await post('/reset-password', { newPassword: 'attacker-password', token: waiting }, from)).status).toBe(400);
   });
 });
 

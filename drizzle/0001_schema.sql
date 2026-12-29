@@ -474,7 +474,8 @@ CREATE TABLE "payments" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "payments_number_key" UNIQUE("org_id","seq"),
 	CONSTRAINT "payments_gateway_key" UNIQUE("org_id","gateway","gateway_ref"),
-	CONSTRAINT "payments_amount_check" CHECK (amount > 0)
+	CONSTRAINT "payments_amount_check" CHECK (amount > 0),
+	CONSTRAINT "payments_kind_check" CHECK (kind in ('payment', 'refund'))
 );
 --> statement-breakpoint
 ALTER TABLE "payments" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

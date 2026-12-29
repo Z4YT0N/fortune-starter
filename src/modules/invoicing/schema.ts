@@ -200,6 +200,8 @@ export const payments = pgTable(
     index('payments_invoice_idx').on(t.orgId, t.invoiceId),
     index('payments_date_idx').on(t.orgId, t.paidOn),
     check('payments_amount_check', sql`amount > 0`),
+    // The limits in guards.sql treat these two differently. A third kind would pass both.
+    check('payments_kind_check', sql`kind in ('payment', 'refund')`),
     ...tenantPolicies('payments', {
       read: can('invoices.read'),
       insert: can('payments.record'),

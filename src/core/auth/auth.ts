@@ -4,13 +4,14 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { nextCookies } from 'better-auth/next-js';
 import { twoFactor } from 'better-auth/plugins';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, like, sql } from 'drizzle-orm';
 import { after } from 'next/server';
 import { appConfig, type Locale } from '@/config/app';
 import { env } from '@/config/env';
 import { defaultLocale, isLocale } from '@/i18n/locale';
 import { normalizeEmail } from '@/lib/text';
 import { audit } from '../audit/audit';
+import { ipFrom } from '../client-ip';
 import { rawDb, withContext } from '../db/client';
 import { log } from '../log';
 import { members } from '../organisations/schema';
@@ -68,6 +69,7 @@ function createAuth() {
         later(() => sendAuthEmail('reset', user, { url: `${env().APP_URL}/reset-password?token=${token}`, locale: localeOf(user) }));
       },
       onPasswordReset: async ({ user }) => {
+        await forgetResetLinks(user.id);
         later(() => sendAuthEmail('passwordChanged', user, { locale: localeOf(user) }));
         await auditForUser(user, 'account.password_reset');
       }
@@ -85,7 +87,7 @@ function createAuth() {
       window: 60,
       max: 120,
       customRules: {
-        // Per address. An office shares one, so the tighter limit is per account, in the hook below.
+        // For each network address. An office shares one, so the tighter limits are in the hook below.
         '/sign-in/email': { window: 60, max: 20 },
         '/two-factor/verify-totp': { window: 60, max: 10 },
         '/two-factor/verify-backup-code': { window: 60, max: 5 },
@@ -102,16 +104,21 @@ function createAuth() {
         if (ctx.path.startsWith('/two-factor/verify')) return { context: { ...ctx, body: { ...ctx.body, trustDevice: false } } };
         const address = typeof ctx.body?.email === 'string' ? normalizeEmail(ctx.body.email) : null;
         if (!address) return;
-        const limits: Record<string, [max: number, seconds: number]> = {
-          '/sign-in/email': [10, 900],
-          '/request-password-reset': [3, 900],
-          '/send-verification-email': [3, 900]
+        // Tight for one caller, wide for everybody together: a stranger who knows an address must not be able to keep
+        // its owner out, and somebody with many addresses must not be able to go on guessing.
+        const limits: Record<string, { caller: number; everybody: number }> = {
+          '/sign-in/email': { caller: 10, everybody: 100 },
+          '/request-password-reset': { caller: 3, everybody: 20 },
+          '/send-verification-email': { caller: 3, everybody: 20 }
         };
         const limit = limits[ctx.path];
         if (limit) {
-          await limitRate(`${ctx.path}:${address}`, ...limit).catch(() => {
-            throw new APIError('TOO_MANY_REQUESTS', { code: 'RATE_LIMITED' });
-          });
+          const key = `${ctx.path}:${address}`;
+          await limitRate(`${key}:${ipFrom(ctx.headers)}`, limit.caller, 900)
+            .then(() => limitRate(key, limit.everybody, 900))
+            .catch(() => {
+              throw new APIError('TOO_MANY_REQUESTS', { code: 'RATE_LIMITED' });
+            });
         }
         return { context: { ...ctx, body: { ...ctx.body, email: address } } };
       }),
@@ -132,6 +139,7 @@ function createAuth() {
         const turnedOn = ctx.path === '/two-factor/verify-totp' && !before.twoFactorEnabled;
         const action = turnedOn ? 'account.two_factor_enabled' : ACCOUNT_EVENTS[ctx.path];
         if (action) await auditForUser(before, action);
+        if (ctx.path === '/change-password') await forgetResetLinks(before.id);
         if (ctx.path === '/change-password') later(() => sendAuthEmail('passwordChanged', before, { locale: localeOf(before) }));
       })
     },
@@ -173,6 +181,12 @@ function later(work: () => Promise<void>) {
     void run();
   }
 }
+
+/** A new password makes every link that was sent before it useless. */
+const forgetResetLinks = (userId: string) =>
+  rawDb()
+    .delete(tables.verifications)
+    .where(and(eq(tables.verifications.value, userId), like(tables.verifications.identifier, 'reset-password:%')));
 
 const activeMemberships = (userId: string) =>
   withContext({ userId }, (tx) =>

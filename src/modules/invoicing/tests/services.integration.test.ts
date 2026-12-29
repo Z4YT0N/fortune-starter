@@ -414,6 +414,28 @@ describe('online payment', () => {
     expect(after.status).toBe('paid');
   });
 
+  it('keeps money from a customer who had already started when the page was closed', async () => {
+    const { id, total } = await invoice(co);
+    const link = await open(id);
+    await as(co, (tx) => tx.insert(payments).values({ orgId: co.orgId, invoiceId: id, amount: 100, currency: 'SAR', method: 'cash', paidOn: today }));
+    await closeStalePages(co.orgId, id);
+    pay(link.gatewayRef, total);
+    await Promise.all([syncPaymentPage(co.orgId, link.id), syncPaymentPage(co.orgId, link.id)]);
+    expect(await as(co, (tx) => tx.select().from(gatewayReceipts).where(eq(gatewayReceipts.invoiceId, id)))).toMatchObject([
+      { amount: total, paymentId: null }
+    ]);
+  });
+
+  it('makes a new page also when the gateway refuses to close the old one', async () => {
+    const { id, total } = await invoice(co);
+    const old = await open(id);
+    pages.get(old.gatewayRef)!.status = 'failed';
+    await as(co, (tx) => tx.insert(payments).values({ orgId: co.orgId, invoiceId: id, amount: 100, currency: 'SAR', method: 'cash', paidOn: today }));
+    const url = await openPaymentPage(co.ctx, id);
+    const [fresh] = await as(co, (tx) => tx.select().from(paymentLinks).where(eq(paymentLinks.url, url)));
+    expect(fresh).toMatchObject({ amount: total - 100, status: 'open' });
+  });
+
   it('cannot be started or confirmed through another organisation', async () => {
     const { id } = await invoice(co);
     const link = await open(id);

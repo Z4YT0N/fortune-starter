@@ -1,6 +1,6 @@
 {
-  "id": "cc28e8d7-1aa6-4323-93f1-667bbfa63f7d",
-  "prevId": "f6063a38-82c2-451a-a357-bde2adfa67ca",
+  "id": "e76e84fd-28f6-45b7-b023-68f7ee14b69a",
+  "prevId": "8a243022-4d6a-498c-9cd9-d9147993a68e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4589,6 +4589,10 @@
         "payments_amount_check": {
           "name": "payments_amount_check",
           "value": "amount > 0"
+        },
+        "payments_kind_check": {
+          "name": "payments_kind_check",
+          "value": "kind in ('payment', 'refund')"
         }
       },
       "isRLSEnabled": false

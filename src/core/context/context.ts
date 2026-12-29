@@ -4,8 +4,8 @@ import { headers } from 'next/headers';
 import { getLocale } from 'next-intl/server';
 import { cache } from 'react';
 import type { Locale } from '@/config/app';
-import { env } from '@/config/env';
 import { auth } from '../auth/auth';
+import { ipFrom } from '../client-ip';
 import { withContext, type Tx } from '../db/client';
 import { members, organisations, rolePermissions, roles } from '../organisations/schema';
 import { permissionKeys } from '../permissions/catalogue';
@@ -83,7 +83,4 @@ export const actorOf = (ctx: Context) => ({
 });
 
 /** The address our own proxy reported. With several hops, the last one is the one it saw itself. */
-export async function clientIp() {
-  const value = (await headers()).get(env().CLIENT_IP_HEADER);
-  return value?.split(',').at(-1)?.trim() || null;
-}
+export const clientIp = async () => ipFrom(await headers());

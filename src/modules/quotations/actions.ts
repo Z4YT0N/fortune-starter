@@ -2,6 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import { defineAction } from '@/core/context/define-action';
+import { SENDING } from '@/core/documents/settings';
 import { AppError } from '@/core/errors';
 import { enqueue } from '@/core/jobs/jobs';
 import { notifyHolders } from '@/core/notifications/notify';
@@ -64,7 +65,7 @@ export const convertQuotation = defineAction({ permission: 'quotations.convert',
   return { id: invoiceId, changed: invoice.total !== quotation.total };
 });
 
-export const mailQuotation = defineAction({ permission: 'quotations.write', input: byId }, async ({ ctx, tx, input, audit }) => {
+export const mailQuotation = defineAction({ permission: 'quotations.write', limit: SENDING, input: byId }, async ({ ctx, tx, input, audit }) => {
   const quotation = await quotationById(tx, input.id);
   if (!quotation) throw new AppError('not_found');
   if (!(await contactOf(tx, quotation)).email) throw new AppError('customer_no_email');
