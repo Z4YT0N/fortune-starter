@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { acceptInvitation } from '@/core/organisations/actions';
 import { submitProps, useActionForm } from '@/lib/form';
+import { safeNext } from '@/lib/safe-next';
 import { toWesternDigits } from '@/lib/text';
 import { email, password, text, z } from '@/lib/validation';
 import type { ActionResult } from '../context/define-action';
@@ -32,9 +33,6 @@ function toResult(error: AuthError): ActionResult<null> {
   };
   return { ok: false, error: known[error.code ?? ''] ?? 'unexpected' };
 }
-
-/** Only a path inside the app: `//evil.example` and `https:` are refused. */
-export const safeNext = (value: string | null | undefined) => (value && /^\/(?![/\\])/.test(value) ? value : '/');
 
 const Heading = ({ title, text: body }: { title: string; text?: ReactNode }) => (
   <div className='mb-6'>
