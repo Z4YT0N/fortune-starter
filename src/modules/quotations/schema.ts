@@ -3,8 +3,9 @@ import { bigint, check, date, foreignKey, index, pgTable, text, unique, uuid } f
 import { createdAt, id, orgId, updatedAt } from '../../core/db/columns';
 import { can, tenantPolicies } from '../../core/db/rls';
 import { documentColumns, lineColumns } from '../../core/documents/columns';
+import { taxRates } from '../../core/documents/schema';
 import { organisations } from '../../core/organisations/schema';
-import { products, taxRates } from '../catalog/schema';
+import { products } from '../catalog/schema';
 import { customers } from '../customers/schema';
 
 export const quotations = pgTable(

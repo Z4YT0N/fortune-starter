@@ -1,0 +1,42 @@
+{
+  "nav": "Customers",
+  "title": "Customers",
+  "new": "New customer",
+  "edit": "Edit customer",
+  "empty": "No customers yet",
+  "emptyText": "Add the first one to send quotations and invoices.",
+  "created": "Customer added",
+  "archivedCount": "{count, plural, one {Customer archived} other {# customers archived}}",
+  "restoredCount": "{count, plural, one {Customer restored} other {# customers restored}}",
+  "archivedNote": "This customer is archived and does not appear when documents are created.",
+  "types": { "business": "Business", "individual": "Individual" },
+  "typeHint": { "business": "Receives a tax invoice", "individual": "Receives a simplified tax invoice" },
+  "fields": {
+    "type": "Type",
+    "name": "Name",
+    "nameEn": "Name in English",
+    "phone": "Mobile",
+    "email": "Email",
+    "vatNumber": "VAT number",
+    "idScheme": "ID type",
+    "idNumber": "ID number",
+    "city": "City",
+    "notes": "Internal notes",
+    "createdAt": "Added"
+  },
+  "sections": { "main": "Details", "tax": "Tax details", "address": "National address" },
+  "taxHint": "Needed to issue a tax invoice to a business.",
+  "idSchemes": {
+    "CRN": "Commercial registration",
+    "NAT": "National ID",
+    "IQA": "Residence permit (Iqama)",
+    "TIN": "Tax identification number",
+    "MOM": "Municipal licence",
+    "MLS": "Ministry of Human Resources licence",
+    "700": "Unified number (700)",
+    "SAG": "Ministry of Investment licence",
+    "GCC": "GCC ID",
+    "PAS": "Passport",
+    "OTH": "Other"
+  }
+}

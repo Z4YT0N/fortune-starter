@@ -19,8 +19,9 @@ import {
 import { createdAt, id, money, orgId, updatedAt } from '../../core/db/columns';
 import { can, tenantPolicies } from '../../core/db/rls';
 import { documentColumns, lineColumns, type Party } from '../../core/documents/columns';
+import { taxRates } from '../../core/documents/schema';
 import { organisations } from '../../core/organisations/schema';
-import { products, taxRates } from '../catalog/schema';
+import { products } from '../catalog/schema';
 import { customers } from '../customers/schema';
 
 /**

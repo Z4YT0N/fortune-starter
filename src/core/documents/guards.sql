@@ -5,6 +5,8 @@ create function app.currency_exponent(currency text) returns integer language sq
 as $$ select case when currency in ('KWD', 'BHD', 'OMR', 'JOD', 'TND', 'IQD', 'LYD') then 3
                   when currency in ('JPY', 'KRW') then 0 else 2 end $$;
 --> statement-breakpoint
+grant execute on function app.currency_exponent(text) to app_user;
+--> statement-breakpoint
 
 -- Raises `totals_mismatch` unless the lines, tax groups and totals of an invoice agree.
 create function app.check_invoice_totals(inv public.invoices) returns void language plpgsql security definer set search_path = ''

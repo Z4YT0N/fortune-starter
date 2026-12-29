@@ -3,12 +3,27 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "packageManager": "pnpm@11.22.0",
   "scripts": {
     "dev": "tsx scripts/dev.ts",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "oxlint --deny-warnings",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run --project unit --project integration",
+    "test:unit": "vitest run --project unit",
+    "test:e2e": "vitest run --project e2e",
+    "db:generate": "drizzle-kit generate",
+    "db:baseline": "tsx scripts/db-baseline.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:seed": "tsx --tsconfig tsconfig.scripts.json scripts/seed.ts",
+    "create-admin": "tsx --tsconfig tsconfig.scripts.json scripts/create-admin.ts",
+    "kit": "tsx scripts/kit.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

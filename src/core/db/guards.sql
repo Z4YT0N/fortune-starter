@@ -99,6 +99,16 @@ begin
 end $$;
 --> statement-breakpoint
 
+-- May this person open a session? They need an active membership, or an invitation waiting for their address.
+create function app.may_sign_in(account uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.members m where m.user_id = account and m.status = 'active')
+    or exists (select 1 from public.invitations i join public.users u on u.email = i.email
+               where u.id = account and i.accepted_at is null and i.revoked_at is null and i.expires_at > now())
+$$;
+--> statement-breakpoint
+
 -- What an invitation link may show before anyone has signed in. Nothing else about the organisation.
 create function app.invitation_preview(hash text)
 returns table (email text, name text, org_name text, org_name_en text, has_account boolean)
@@ -142,4 +152,4 @@ begin
   return inv.org_id;
 end $$;
 --> statement-breakpoint
-grant execute on function app.create_organisation(text, text), app.invitation_preview(text), app.accept_invitation(text) to app_user;
+grant execute on function app.create_organisation(text, text), app.may_sign_in(uuid), app.invitation_preview(text), app.accept_invitation(text) to app_user;

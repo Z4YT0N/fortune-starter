@@ -38,7 +38,6 @@ const schema = z
 
     PAYMENTS_DRIVER: z.enum(['none', 'local', 'moyasar']).default('local'),
     MOYASAR_SECRET_KEY: optional,
-    MOYASAR_WEBHOOK_SECRET: optional,
 
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
     STORAGE_DIR: z.string().default('.data/files'),
@@ -60,10 +59,7 @@ const schema = z
       need('WHATSAPP_PHONE_ID', 'WHATSAPP_DRIVER=meta');
       need('WHATSAPP_TOKEN', 'WHATSAPP_DRIVER=meta');
     }
-    if (env.PAYMENTS_DRIVER === 'moyasar') {
-      need('MOYASAR_SECRET_KEY', 'PAYMENTS_DRIVER=moyasar');
-      need('MOYASAR_WEBHOOK_SECRET', 'PAYMENTS_DRIVER=moyasar');
-    }
+    if (env.PAYMENTS_DRIVER === 'moyasar') need('MOYASAR_SECRET_KEY', 'PAYMENTS_DRIVER=moyasar');
     if (env.STORAGE_DRIVER === 's3') {
       for (const key of ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const)
         need(key, 'STORAGE_DRIVER=s3');

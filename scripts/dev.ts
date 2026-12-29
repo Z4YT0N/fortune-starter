@@ -1,0 +1,38 @@
+/** `pnpm dev`: database, migrations and the web server, in one command. */
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { loadEnv } from './dev-env.ts';
+import { startLocalPostgres } from './local-postgres.ts';
+import { runMigrations } from './migrate.ts';
+
+loadEnv({ create: true });
+// `pnpm dev --port 3111`: links and the origin check must know the real address.
+const port = process.argv[process.argv.indexOf('--port') + 1];
+if (process.argv.includes('--port')) process.env.APP_URL = `http://localhost:${port}`;
+const { DATABASE_URL, DATABASE_MIGRATION_URL, LOCAL_POSTGRES, LOCAL_POSTGRES_PORT } = process.env;
+
+let stopDatabase = async () => {};
+if (LOCAL_POSTGRES === 'true') {
+  const database = new URL(DATABASE_MIGRATION_URL!).pathname.slice(1);
+  const server = await startLocalPostgres({ dir: '.data/postgres', port: Number(LOCAL_POSTGRES_PORT), database });
+  stopDatabase = server.stop;
+}
+try {
+  await runMigrations(DATABASE_MIGRATION_URL!, DATABASE_URL!);
+} catch (error) {
+  await stopDatabase();
+  throw error;
+}
+
+if (process.argv.includes('--database-only')) {
+  console.log(`Database is running: ${DATABASE_MIGRATION_URL}\nPress Ctrl+C to stop it.`);
+  process.on('SIGINT', () => void stopDatabase().then(() => process.exit(0)));
+  setInterval(() => {}, 1 << 30);
+} else {
+  const next = path.resolve('node_modules/next/dist/bin/next');
+  const web = spawn(process.execPath, [next, 'dev', ...process.argv.slice(2)], { stdio: 'inherit' });
+  const stop = () => web.kill('SIGINT');
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  web.on('exit', (code) => void stopDatabase().then(() => process.exit(code ?? 0)));
+}

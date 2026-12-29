@@ -1,0 +1,23 @@
+{
+  "nav": "Products and services",
+  "title": "Products and services",
+  "new": "Add",
+  "newTitle": "New product or service",
+  "empty": "No products or services yet",
+  "emptyText": "Add what you sell to pick it in quotations and invoices.",
+  "created": "Added",
+  "archivedCount": "{count, plural, one {Item archived} other {# items archived}}",
+  "restoredCount": "{count, plural, one {Item restored} other {# items restored}}",
+  "kinds": { "product": "Product", "service": "Service" },
+  "units": ["Piece", "Hour", "Day", "Month", "Metre", "Square metre", "Kilogram", "Carton", "Project"],
+  "fields": {
+    "kind": "Type",
+    "name": "Name",
+    "nameEn": "Name in English",
+    "sku": "Code",
+    "description": "Description",
+    "unit": "Unit",
+    "unitPrice": "Price before VAT",
+    "tax": "VAT"
+  }
+}

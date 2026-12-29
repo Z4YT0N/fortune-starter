@@ -1,0 +1,10 @@
+/*
+ * The client's brand: two colours. Every other colour in the interface is derived from them in theme.css,
+ * so this file is all that changes from one client to the next. `pnpm kit init --color` writes it.
+ */
+:root {
+  /* Menu, main buttons, links. */
+  --brand: #17505c;
+  /* Text on top of --brand. Must reach a contrast of 4.5. */
+  --on-brand: #ffffff;
+}

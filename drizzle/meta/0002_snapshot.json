@@ -1,6 +1,6 @@
 {
-  "id": "c7126b5e-f7f9-4ade-9f57-ef267cd18d50",
-  "prevId": "f6952b17-6614-4684-970b-b8bd9cfed86d",
+  "id": "076d885b-ea19-4c35-b709-a0f67d712e12",
+  "prevId": "6ae168e5-c9be-48e9-95f8-262a1cf72994",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1649,6 +1649,183 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.tax_rates": {
+      "name": "tax_rates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rate": {
+          "name": "rate",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason_code": {
+          "name": "reason_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason_en": {
+          "name": "reason_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_default": {
+          "name": "is_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "tax_rates_one_default": {
+          "name": "tax_rates_one_default",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "is_default",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "tax_rates_org_id_organisations_id_fk": {
+          "name": "tax_rates_org_id_organisations_id_fk",
+          "tableFrom": "tax_rates",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organisations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "tax_rates_org_id_key": {
+          "name": "tax_rates_org_id_key",
+          "columns": [
+            "org_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "tax_rates_read": {
+          "name": "tax_rates_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "org_id = (select app.org_id()) and (select app.is_member())"
+        },
+        "tax_rates_insert": {
+          "name": "tax_rates_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "org_id = (select app.org_id()) and (select app.can('settings.manage'))"
+        },
+        "tax_rates_update": {
+          "name": "tax_rates_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "org_id = (select app.org_id()) and (select app.can('settings.manage'))",
+          "withCheck": "org_id = (select app.org_id()) and (select app.can('settings.manage'))"
+        }
+      },
+      "checkConstraints": {
+        "tax_rates_rate_range": {
+          "name": "tax_rates_rate_range",
+          "value": "rate >= 0 and rate <= 100"
+        },
+        "tax_rates_category_check": {
+          "name": "tax_rates_category_check",
+          "value": "category in ('S', 'Z', 'E', 'O')"
+        },
+        "tax_rates_zero_when_not_standard": {
+          "name": "tax_rates_zero_when_not_standard",
+          "value": "category = 'S' or (rate = 0 and reason is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.files": {
       "name": "files",
       "schema": "",
@@ -2788,166 +2965,6 @@
         "products_price_check": {
           "name": "products_price_check",
           "value": "unit_price >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.tax_rates": {
-      "name": "tax_rates",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_en": {
-          "name": "name_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rate": {
-          "name": "rate",
-          "type": "numeric(5, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category": {
-          "name": "category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason_code": {
-          "name": "reason_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason_en": {
-          "name": "reason_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_default": {
-          "name": "is_default",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tax_rates_org_id_organisations_id_fk": {
-          "name": "tax_rates_org_id_organisations_id_fk",
-          "tableFrom": "tax_rates",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "tableTo": "organisations",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "tax_rates_org_id_key": {
-          "name": "tax_rates_org_id_key",
-          "columns": [
-            "org_id",
-            "id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {
-        "tax_rates_read": {
-          "name": "tax_rates_read",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "app_user"
-          ],
-          "using": "org_id = (select app.org_id()) and (select app.is_member())"
-        },
-        "tax_rates_insert": {
-          "name": "tax_rates_insert",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "app_user"
-          ],
-          "withCheck": "org_id = (select app.org_id()) and (select app.can('settings.manage'))"
-        },
-        "tax_rates_update": {
-          "name": "tax_rates_update",
-          "as": "PERMISSIVE",
-          "for": "UPDATE",
-          "to": [
-            "app_user"
-          ],
-          "using": "org_id = (select app.org_id()) and (select app.can('settings.manage'))",
-          "withCheck": "org_id = (select app.org_id()) and (select app.can('settings.manage'))"
-        }
-      },
-      "checkConstraints": {
-        "tax_rates_rate_range": {
-          "name": "tax_rates_rate_range",
-          "value": "rate >= 0 and rate <= 100"
-        },
-        "tax_rates_category_check": {
-          "name": "tax_rates_category_check",
-          "value": "category in ('S', 'Z', 'E', 'O')"
-        },
-        "tax_rates_zero_when_not_standard": {
-          "name": "tax_rates_zero_when_not_standard",
-          "value": "category = 'S' or (rate = 0 and reason is not null)"
         }
       },
       "isRLSEnabled": false

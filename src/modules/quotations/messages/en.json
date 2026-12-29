@@ -1,0 +1,20 @@
+{
+  "nav": "Quotations",
+  "title": "Quotations",
+  "new": "New quotation",
+  "edit": "Edit quotation",
+  "empty": "No quotations yet",
+  "emptyText": "Create one, and turn it into an invoice in one click when it is accepted.",
+  "saved": "Quotation saved",
+  "states": { "draft": "Draft", "sent": "Sent", "accepted": "Accepted", "rejected": "Rejected", "expired": "Expired", "converted": "Invoiced" },
+  "fields": { "number": "Number", "customer": "Customer", "state": "Status", "issueDate": "Date", "validUntil": "Valid until", "total": "Total", "currency": "Currency", "reference": "Reference", "invoice": "Invoice" },
+  "actions": { "sent": "Mark as sent", "accepted": "Mark as accepted", "rejected": "Mark as rejected", "draft": "Reopen", "convert": "Convert to invoice", "email": "Send by email", "delete": "Delete quotation", "deleteTitle": "Delete quotation {number}?" },
+  "done": "Quotation updated",
+  "converted": "A draft invoice was created from the quotation",
+  "mailed": "Added to the sending queue",
+  "open": "Waiting for customers",
+  "openCount": "{count, plural, =0 {None open} one {1 quotation} other {# quotations}}",
+  "settings": { "title": "Quotations", "validityDays": "Quotations are valid for how many days", "terms": "Terms added to every new quotation" },
+  "message": { "subject": "Quotation {number} from {org}", "title": "Quotation for {amount}", "body": "Dear {customer},\nPlease find attached quotation {number}, valid until {validUntil}.", "open": "Open quotation" },
+  "job": { "quotations_send": "Send quotation" }
+}

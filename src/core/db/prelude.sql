@@ -73,6 +73,18 @@ begin
 end $$;
 --> statement-breakpoint
 
+-- Active members of the current organisation who hold a permission: the audience of a notification.
+create function app.members_with(wanted text) returns setof uuid language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not app.is_member() then return; end if;
+  return query
+    select m.user_id from public.members m join public.roles r on r.id = m.role_id
+    where m.org_id = app.org_id() and m.status = 'active'
+      and (r.is_owner or exists (select 1 from public.role_permissions p where p.role_id = r.id and p.permission = wanted));
+end $$;
+--> statement-breakpoint
+
 -- True when every permission of `role` is also held by the current user. People can only hand out,
 -- change or act on roles that are not stronger than their own.
 create function app.covers_role(role uuid) returns boolean language plpgsql stable security definer set search_path = ''
@@ -115,4 +127,4 @@ create function app.fail(code text) returns void language plpgsql set search_pat
 as $$ begin raise exception using errcode = 'P0001', message = code; end $$;
 --> statement-breakpoint
 grant execute on function app.user_id(), app.org_id(), app.is_system(), app.can(text), app.is_member(),
-  app.my_org_ids(), app.covers_role(uuid), app.normalize_text(text), app.touch_updated_at(), app.fail(text) to app_user;
+  app.my_org_ids(), app.members_with(text), app.covers_role(uuid), app.normalize_text(text), app.touch_updated_at(), app.fail(text) to app_user;

@@ -1,0 +1,113 @@
+{
+  "common": {
+    "save": "Save", "cancel": "Cancel", "close": "Close", "clear": "Clear", "edit": "Edit", "delete": "Delete", "archive": "Archive", "restore": "Restore",
+    "choose": "Choose", "chooseDay": "Choose a date", "loading": "Loading", "optional": "Optional", "saved": "Saved", "deleted": "Deleted", "archived": "Archived", "restored": "Restored",
+    "showPassword": "Show password", "hidePassword": "Hide password", "more": "More", "yes": "Yes", "no": "No", "viewAll": "View all", "none": "None"
+  },
+  "shell": {
+    "menu": "Menu",
+    "groups": { "sales": "Sales", "finance": "Finance", "admin": "Administration" },
+    "search": "Search", "searchPlaceholder": "Search by name, number or phone", "pages": "Pages", "noResults": "Nothing matches “{q}”",
+    "account": "Account", "myAccount": "My account", "organisations": "Companies", "newOrganisation": "New company",
+    "theme": "Appearance", "themes": { "light": "Light", "dark": "Dark", "system": "Match device" }, "signOut": "Sign out"
+  },
+  "states": {
+    "home": "Back to overview",
+    "noPermission": { "title": "You cannot open this page", "text": "Ask your administrator for access." },
+    "notFound": { "title": "Page not found", "text": "The link may be wrong, or the record was deleted." },
+    "error": { "title": "This page could not be opened", "text": "Something unexpected happened. Your data is safe.", "retry": "Try again", "code": "Error code for support:" }
+  },
+  "auth": {
+    "email": "Email", "password": "Password", "newPassword": "New password", "confirmPassword": "Confirm password", "passwordHint": "At least 10 characters.", "backToSignIn": "Back to sign in",
+    "signIn": { "title": "Sign in", "submit": "Sign in", "forgot": "Forgot your password?" },
+    "code": {
+      "title": "Verification code", "text": "Enter the code from your authenticator app.", "label": "Code",
+      "backupText": "Enter one of the backup codes you saved. Each works once.", "backupLabel": "Backup code", "useBackup": "Use a backup code", "useApp": "Use the authenticator app", "submit": "Confirm"
+    },
+    "forgot": { "title": "Reset your password", "text": "We will email you a link.", "submit": "Send link", "sentTitle": "Check your email", "sentText": "If we know this address, a message with a link is on its way. The link works for one hour." },
+    "reset": { "title": "New password", "submit": "Save password", "doneTitle": "Password changed", "doneText": "You were signed out on every device. Sign in with the new password." },
+    "verify": { "workingTitle": "Confirming your email", "workingText": "One moment, please.", "doneTitle": "Email confirmed", "doneText": "You can sign in now.", "failedTitle": "This link does not work", "failedText": "It may have expired. Sign in to receive a new one." },
+    "invite": {
+      "title": "Join {org}", "text": "Create a password to get started.", "name": "Name", "submit": "Create account", "joinText": "You already have an account here. Accept the invitation to join.", "join": "Accept invitation",
+      "signInText": "This email already has an account. Sign in to accept the invitation.", "invalidTitle": "This invitation does not work", "invalidText": "It may have expired or been used. Ask your administrator for a new one."
+    }
+  },
+  "account": {
+    "title": "My account", "profile": "Profile", "name": "Name", "role": "Role", "changePassword": "Change password", "currentPassword": "Current password", "passwordChanged": "Password changed. Other devices were signed out.",
+    "twoFactor": {
+      "title": "Two-step verification", "on": "On", "off": "Off", "text": "After your password, the system asks for a code from the authenticator app on your phone.", "enable": "Turn on", "disable": "Turn off",
+      "confirmPassword": "Enter your password to continue", "continue": "Continue", "scan": "Scan this with your authenticator app, then enter the code it shows.", "manual": "Or enter this key by hand:", "code": "Code from the app",
+      "enabled": "Two-step verification is on", "disabled": "Two-step verification is off", "backupTitle": "Save your backup codes", "backupText": "Use them if you lose your phone. Each works once, and they will not be shown again.", "copy": "Copy codes", "copied": "Copied", "saved": "I saved them"
+    },
+    "sessions": { "title": "Signed-in devices", "current": "This device", "revoke": "Sign out", "revokeOthers": "Sign out other devices", "revoked": "Device signed out", "lastActive": "Last used", "unknown": "Unknown device" }
+  },
+  "team": {
+    "nav": "Team and access", "title": "Team and access", "members": "Members", "roles": "Roles", "invite": "Invite member", "inviteSent": "Invitation sent", "name": "Name", "email": "Email", "role": "Role", "status": "Status", "joined": "Joined", "active": "Active", "disabled": "Disabled", "you": "You", "twoFactorOn": "Two-step verification is on",
+    "changeRole": "Change role", "disable": "Disable account", "enable": "Enable account", "disableConfirm": "Disable {name}?", "disableText": "They are signed out everywhere at once and cannot sign in until you enable them again. Their work stays as it is.", "statusChanged": "Account updated", "roleChanged": "Role changed",
+    "pending": "Invitations not accepted yet", "expires": "Expires", "expired": "Expired", "resend": "Send again", "revoke": "Withdraw", "revoked": "Invitation withdrawn",
+    "newRole": "New role", "roleName": "Role name", "roleNameEn": "Name in English", "memberCount": "{count, plural, =0 {No members} one {1 member} other {# members}}", "ownerNote": "The owner always holds every permission.", "permissions": "Permissions", "all": "All", "roleSaved": "Role saved", "deleteRole": "Delete role", "deleteRoleConfirm": "Delete the role {name}?", "cannotGrant": "You do not hold this permission, so you cannot give it."
+  },
+  "permissions": {
+    "areas": { "customers": "Customers", "products": "Products and services", "quotations": "Quotations", "invoices": "Invoices", "payments": "Payments", "reports": "Reports", "members": "Team members", "roles": "Roles", "settings": "Settings", "audit": "Activity log", "jobs": "Background jobs" },
+    "verbs": { "read": "View", "write": "Add and edit", "manage": "Manage", "issue": "Issue", "credit": "Issue credit notes", "record": "Record", "void": "Void", "convert": "Convert to invoice" }
+  },
+  "settings": {
+    "nav": "Settings", "title": "Settings", "organisation": "Company details", "identity": "Legal identity", "address": "National address", "contact": "Contact", "logo": "Logo", "logoHint": "PNG, JPG or WebP. Printed on documents.", "uploadLogo": "Upload logo", "removeLogo": "Remove logo",
+    "documents": "Documents and numbering", "language": "Language of printed documents", "languages": { "ar": "Arabic", "bilingual": "Arabic and English" }, "bank": "Bank account on documents", "bankName": "Bank", "accountName": "Account name", "iban": "IBAN", "footer": "Document footer",
+    "numbering": "Numbering", "numberingHint": "Only the appearance changes. The sequence itself never restarts and cannot be edited.", "kinds": { "invoice": "Invoices", "credit_note": "Credit notes", "quotation": "Quotations", "receipt": "Receipts and refunds" }, "prefix": "Prefix", "withYear": "Include the year", "padding": "Digits", "example": "Next number",
+    "taxes": "VAT rates", "newTax": "New rate", "taxName": "Name", "taxNameEn": "Name in English", "taxCategory": "Category", "taxCategories": { "S": "Standard", "Z": "Zero-rated", "E": "Exempt", "O": "Outside the scope of VAT" }, "taxRate": "Rate %", "taxReasonCode": "ZATCA reason code", "taxReason": "Reason VAT is not charged", "taxReasonEn": "Reason in English", "taxDefault": "Default", "makeDefault": "Make default"
+  },
+  "partyFields": { "name": "Name", "nameEn": "Name in English", "vatNumber": "VAT number", "crNumber": "Commercial registration or unified number", "idNumber": "ID number", "buildingNo": "Building number", "street": "Street", "district": "District", "city": "City", "postalCode": "Postal code", "country": "Country", "phone": "Phone", "email": "Email", "website": "Website" },
+  "countries": { "SA": "Saudi Arabia", "AE": "United Arab Emirates", "KW": "Kuwait", "BH": "Bahrain", "OM": "Oman", "QA": "Qatar", "EG": "Egypt", "JO": "Jordan" },
+  "audit": {
+    "nav": "Activity log", "title": "Activity log", "time": "Time", "who": "User", "what": "Action", "record": "Record", "system": "System", "empty": "No activity yet", "noMatch": "No matching activity", "changes": "Changes", "from": "Before", "to": "After",
+    "actions": {
+      "account": { "signed_in": "signed in", "password_reset": "reset their password", "password_changed": "changed their password", "two_factor_enabled": "turned on two-step verification", "two_factor_disabled": "turned off two-step verification" },
+      "member": { "invited": "invited a member", "invitation_revoked": "withdrew an invitation", "role_changed": "changed a member’s role", "disabled": "disabled an account", "enabled": "enabled an account" },
+      "role": { "created": "created a role", "updated": "edited a role", "deleted": "deleted a role" },
+      "organisation": { "created": "created a company", "updated": "edited company details" },
+      "settings": { "updated": "changed settings" },
+      "tax_rate": { "saved": "saved a VAT rate", "archived": "archived a VAT rate", "default_changed": "changed the default VAT rate" },
+      "file": { "added": "added a file", "deleted": "deleted a file" },
+      "customer": { "created": "added a customer", "updated": "edited a customer", "archived": "archived a customer", "restored": "restored a customer" },
+      "product": { "created": "added a product", "updated": "edited a product", "archived": "archived a product", "restored": "restored a product" },
+      "quotation": { "created": "created a quotation", "updated": "edited a quotation", "sent": "sent a quotation", "accepted": "marked a quotation accepted", "rejected": "marked a quotation rejected", "reopened": "reopened a quotation", "converted": "turned a quotation into an invoice", "deleted": "deleted a quotation" },
+      "invoice": { "created": "created a draft invoice", "updated": "edited a draft invoice", "issued": "issued an invoice", "deleted": "deleted a draft", "credited": "issued a credit note", "sent": "sent an invoice" },
+      "payment": { "recorded": "recorded a payment", "refunded": "recorded a refund", "voided": "voided a receipt" },
+      "job": { "retried": "ran a job again" }
+    }
+  },
+  "jobs": { "nav": "Background jobs", "title": "Background jobs", "type": "Job", "status": "Status", "attempts": "Attempts", "created": "Created", "error": "Last error", "retry": "Run again", "retried": "The job is back in the queue", "empty": "No jobs", "statuses": { "queued": "Waiting", "running": "Running", "done": "Done", "dead": "Failed" }, "types": { "files_delete": "Delete file", "core_cleanup": "Housekeeping" } },
+  "notifications": {
+    "title": "Notifications", "unread": "{count, plural, one {1 new notification} other {# new notifications}}", "readAll": "Mark all as read", "empty": "No notifications",
+    "types": { "payment_received": "Online payment of {amount} received for invoice {number}", "payment_unmatched": "A payment of {amount} does not match the balance of invoice {number}. Please review it.", "invoice_issued": "{who} issued invoice {number} for {amount}", "quotation_accepted": "Quotation {number} was accepted for {amount}", "send_failed": "{number} could not be sent to {to}" }
+  },
+  "table": {
+    "search": "Search this list", "filters": "Filter", "clearFilters": "Clear filters", "columns": "Columns", "views": "Saved views", "saveView": "Save current view", "viewName": "View name", "viewSaved": "View saved", "viewDeleted": "View deleted", "noViews": "Save the current filters and order to return to them in one click.", "export": "Export to Excel",
+    "selected": "{count, plural, one {1 row selected} other {# rows selected}}", "clearSelection": "Clear selection", "selectAll": "Select every row on this page", "selectRow": "Select row", "range": "{from}–{to} of {total}", "pageSize": "Rows", "previous": "Previous", "next": "Next", "noMatch": "Nothing matches", "noMatchText": "Change the search or clear the filters.", "from": "From", "to": "To", "sortAsc": "Sort ascending", "sortDesc": "Sort descending", "archivedOnly": "Archived", "exportLimit": "The file holds the first 10,000 rows."
+  },
+  "files": { "title": "Attachments", "add": "Add file", "empty": "No attachments", "hint": "PDF, image, Word or Excel, up to 10 MB.", "added": "File added", "uploading": "Uploading", "deleteConfirm": "Delete {name}?" },
+  "documents": {
+    "customer": "Customer", "chooseCustomer": "Choose a customer", "searchCustomer": "Search by name, phone or VAT number", "newCustomer": "New customer", "currency": "Currency", "exchangeRate": "Exchange rate to {currency}", "reference": "Reference", "referenceHint": "Purchase order or contract number", "lines": "Lines", "item": "Item", "itemEn": "Description in English", "searchProduct": "Search products or type a free line", "quantity": "Quantity", "unit": "Unit", "unitPrice": "Unit price", "discount": "Discount", "discountPercent": "Discount %", "tax": "VAT", "lineTotal": "Net", "addLine": "Add line", "removeLine": "Remove line", "lineDetails": "Line details", "description": "More details", "subtotal": "Subtotal", "documentDiscount": "Discount on total", "discountTypes": { "percent": "%", "amount": "Amount" }, "taxable": "Taxable amount", "taxTotal": "VAT", "taxTotalIn": "VAT in {currency}", "total": "Total", "notes": "Notes", "terms": "Terms and conditions", "saveDraft": "Save draft", "pdf": "Download PDF", "print": "Print", "preview": "Preview", "noResults": "No results", "useText": "Use “{q}” as a free line"
+  },
+  "overview": { "nav": "Overview", "hello": "Hello {name}", "empty": "Nothing to show", "emptyText": "Your company’s figures appear here, according to your permissions." },
+  "emails": {
+    "verify": { "subject": "Confirm your email for {app}", "title": "Confirm your email", "body": "Hello {name},\nPress the button to confirm your email and open {app}.", "action": "Confirm email", "note": "The link works for one hour. Ignore this message if you did not ask for it." },
+    "reset": { "subject": "Reset your password for {app}", "title": "New password", "body": "Hello {name},\nWe received a request to change your password for {app}.", "action": "Choose a new password", "note": "The link works once, within one hour. If you did not ask for it, ignore this message and nothing will change." },
+    "passwordChanged": { "subject": "Your password for {app} was changed", "title": "Password changed", "body": "Hello {name},\nYour password for {app} was changed and every device was signed out.", "action": "Sign in", "note": "If this was not you, tell your administrator immediately." },
+    "invite": { "subject": "Invitation to join {app}", "title": "Invitation to join {app}", "body": "Hello {name},\nAn account was opened for you to work in {app}. Create a password to get started.", "action": "Accept invitation", "note": "The invitation works once, within 7 days." }
+  },
+  "organisations": { "newTitle": "New company", "create": "Create company" },
+  "pay": { "thanksTitle": "Thank you", "thanksText": "We are confirming your payment with the gateway. It will appear on your invoice in a moment." },
+  "validation": {
+    "required": "This field is required", "invalid": "This value is not valid", "too_short": "This value is too short", "too_long": "This value is too long", "too_low": "This value is too low", "too_high": "This value is too high", "email": "Enter a valid email address", "phone": "Enter a valid phone number", "number": "Enter a number", "decimals": "Too many decimal places", "date": "Choose a valid date", "password_short": "Use at least 10 characters", "password_mismatch": "The passwords do not match", "vat_number": "A VAT number has 15 digits and starts and ends with 3", "building_no": "A building number has 4 digits", "postal_code": "A postal code has 5 digits", "duplicate": "This value is already used", "must_be_zero": "The rate is zero in this category", "already_member": "This person is already on the team", "lines_required": "Add at least one line", "before_issue": "This date is before the issue date"
+  },
+  "errors": {
+    "unexpected": "Something unexpected happened. Please try again.", "try_again": "The record was busy. Please try again.", "invalid_input": "Check the highlighted fields.", "signed_out": "Your session has ended. Sign in again.", "forbidden": "You are not allowed to do this.", "not_found": "This record does not exist. It may have been deleted.", "duplicate": "A value is already used.", "in_use": "This cannot be deleted because it is used elsewhere.", "rate_limited": "Too many attempts. Wait a few minutes and try again.", "changed_meanwhile": "Someone else changed this record. Reload the page and edit again.",
+    "wrong_credentials": "The email or password is not correct.", "wrong_password": "The password is not correct.", "wrong_code": "The code is not correct.", "email_not_verified": "Confirm your email first. We sent you a new link.", "account_disabled": "This account is disabled. Contact your administrator.", "link_invalid": "This link does not work or has expired. Ask for a new one.",
+    "invitation_invalid": "This invitation does not work or has expired.", "invitation_sign_in": "Sign in with the email that received the invitation.", "invitation_wrong_account": "This invitation is for another email.", "already_member": "This person is already on the team.", "member_disabled": "This person’s account is disabled. Enable it from the member list.", "own_membership": "You cannot change your own role or disable yourself.", "last_owner": "At least one active owner must remain.", "role_above_yours": "This role is above your permissions.", "role_locked": "The owner role cannot be changed.", "role_in_use": "Move its members to another role before deleting this one.", "grant_too_much": "You cannot give a permission you do not hold.",
+    "tax_rate_default": "Choose another default rate first.", "tax_rate_missing": "The chosen VAT rate does not exist.", "file_type": "This type of file is not supported.", "file_size": "The file is larger than 10 MB.", "file_missing": "The upload did not finish. Please try again.", "upload_failed": "The file could not be uploaded. Check your connection and try again.",
+    "customer_missing": "Choose a customer.", "customer_no_email": "This customer has no email address.", "customer_no_phone": "This customer has no valid mobile number.", "invoice_issued": "An issued invoice cannot be changed. Correct it with a credit note.", "seller_incomplete": "Complete your company details in settings: {fields}", "seller_name_too_long": "The company name is longer than the QR code allows.", "buyer_incomplete": "Complete the customer’s details before issuing: {fields}", "credit_reason_missing": "Enter the reason for the credit note.", "credit_invalid": "A credit note cannot be issued for this document.", "credit_nothing_left": "Credit notes already cover the whole invoice.", "credit_exceeds_invoice": "The credit notes exceed the invoice.", "totals_mismatch": "The figures have changed. Save the draft and issue it again.", "document_empty": "Add at least one line.",
+    "payment_exceeds_balance": "The amount is more than what is left on the invoice.", "refund_exceeds_credit": "The amount is more than what the customer is owed.", "payment_funds_refund": "This payment cannot be voided because a refund depends on it.", "payment_locked": "This receipt is void or cannot be changed.", "payment_invoice_invalid": "Payments are recorded on issued invoices only.", "online_payment_off": "Online payment is switched off.", "nothing_due": "Nothing is due on this invoice.", "quotation_locked": "The quotation cannot be changed in its current state.", "quotation_not_accepted": "Mark the quotation as accepted before turning it into an invoice."
+  }
+}

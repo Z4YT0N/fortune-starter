@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { calculateDocument, type DocumentInput } from '@/lib/money';
 import type { Tx } from '@/core/db/client';
-import { taxRates } from '@/modules/catalog/schema';
+import { taxRates } from '@/core/documents/schema';
 import { customers } from '@/modules/customers/schema';
 import { invoiceBalances, invoiceLines, invoiceTaxes, invoices, payments } from '@/modules/invoicing/schema';
 import { as, codeOf, DENIED, expectCode, newMember, newOrg, ownerQuery } from './helpers';

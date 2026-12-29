@@ -183,6 +183,27 @@ CREATE TABLE "settings" (
 );
 --> statement-breakpoint
 ALTER TABLE "settings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "tax_rates" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"org_id" uuid NOT NULL,
+	"name" text NOT NULL,
+	"name_en" text,
+	"rate" numeric(5, 2) NOT NULL,
+	"category" text NOT NULL,
+	"reason_code" text,
+	"reason" text,
+	"reason_en" text,
+	"is_default" boolean DEFAULT false NOT NULL,
+	"archived_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "tax_rates_org_id_key" UNIQUE("org_id","id"),
+	CONSTRAINT "tax_rates_rate_range" CHECK (rate >= 0 and rate <= 100),
+	CONSTRAINT "tax_rates_category_check" CHECK (category in ('S', 'Z', 'E', 'O')),
+	CONSTRAINT "tax_rates_zero_when_not_standard" CHECK (category = 'S' or (rate = 0 and reason is not null))
+);
+--> statement-breakpoint
+ALTER TABLE "tax_rates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "files" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"org_id" uuid NOT NULL,
@@ -294,27 +315,6 @@ CREATE TABLE "products" (
 );
 --> statement-breakpoint
 ALTER TABLE "products" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE TABLE "tax_rates" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"org_id" uuid NOT NULL,
-	"name" text NOT NULL,
-	"name_en" text,
-	"rate" numeric(5, 2) NOT NULL,
-	"category" text NOT NULL,
-	"reason_code" text,
-	"reason" text,
-	"reason_en" text,
-	"is_default" boolean DEFAULT false NOT NULL,
-	"archived_at" timestamp with time zone,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "tax_rates_org_id_key" UNIQUE("org_id","id"),
-	CONSTRAINT "tax_rates_rate_range" CHECK (rate >= 0 and rate <= 100),
-	CONSTRAINT "tax_rates_category_check" CHECK (category in ('S', 'Z', 'E', 'O')),
-	CONSTRAINT "tax_rates_zero_when_not_standard" CHECK (category = 'S' or (rate = 0 and reason is not null))
-);
---> statement-breakpoint
-ALTER TABLE "tax_rates" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "invoice_lines" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"org_id" uuid NOT NULL,
@@ -523,6 +523,7 @@ ALTER TABLE "roles" ADD CONSTRAINT "roles_org_id_organisations_id_fk" FOREIGN KE
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "document_counters" ADD CONSTRAINT "document_counters_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "settings" ADD CONSTRAINT "settings_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tax_rates" ADD CONSTRAINT "tax_rates_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "files" ADD CONSTRAINT "files_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "jobs" ADD CONSTRAINT "jobs_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -532,7 +533,6 @@ ALTER TABLE "saved_views" ADD CONSTRAINT "saved_views_user_id_users_id_fk" FOREI
 ALTER TABLE "customers" ADD CONSTRAINT "customers_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "products" ADD CONSTRAINT "products_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "products" ADD CONSTRAINT "products_org_id_tax_rate_id_tax_rates_org_id_id_fk" FOREIGN KEY ("org_id","tax_rate_id") REFERENCES "public"."tax_rates"("org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "tax_rates" ADD CONSTRAINT "tax_rates_org_id_organisations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organisations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "invoice_lines" ADD CONSTRAINT "invoice_lines_org_id_invoice_id_invoices_org_id_id_fk" FOREIGN KEY ("org_id","invoice_id") REFERENCES "public"."invoices"("org_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "invoice_lines" ADD CONSTRAINT "invoice_lines_org_id_product_id_products_org_id_id_fk" FOREIGN KEY ("org_id","product_id") REFERENCES "public"."products"("org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "invoice_lines" ADD CONSTRAINT "invoice_lines_org_id_tax_rate_id_tax_rates_org_id_id_fk" FOREIGN KEY ("org_id","tax_rate_id") REFERENCES "public"."tax_rates"("org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -557,6 +557,7 @@ CREATE INDEX "invitations_org_idx" ON "invitations" USING btree ("org_id","creat
 CREATE INDEX "members_user_idx" ON "members" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "audit_log_org_time_idx" ON "audit_log" USING btree ("org_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "audit_log_entity_idx" ON "audit_log" USING btree ("org_id","entity_type","entity_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "tax_rates_one_default" ON "tax_rates" USING btree ("org_id") WHERE is_default;--> statement-breakpoint
 CREATE INDEX "files_entity_idx" ON "files" USING btree ("org_id","scope","entity_id");--> statement-breakpoint
 CREATE INDEX "jobs_ready_idx" ON "jobs" USING btree ("run_at") WHERE status in ('queued', 'running');--> statement-breakpoint
 CREATE INDEX "jobs_org_idx" ON "jobs" USING btree ("org_id","created_at" DESC NULLS LAST);--> statement-breakpoint
@@ -624,6 +625,9 @@ CREATE POLICY "document_counters_update" ON "document_counters" AS PERMISSIVE FO
 CREATE POLICY "settings_read" ON "settings" AS PERMISSIVE FOR SELECT TO "app_user" USING (org_id = (select app.org_id()) and (select app.is_member()));--> statement-breakpoint
 CREATE POLICY "settings_insert" ON "settings" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK (org_id = (select app.org_id()) and (select app.can('settings.manage')));--> statement-breakpoint
 CREATE POLICY "settings_update" ON "settings" AS PERMISSIVE FOR UPDATE TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('settings.manage'))) WITH CHECK (org_id = (select app.org_id()) and (select app.can('settings.manage')));--> statement-breakpoint
+CREATE POLICY "tax_rates_read" ON "tax_rates" AS PERMISSIVE FOR SELECT TO "app_user" USING (org_id = (select app.org_id()) and (select app.is_member()));--> statement-breakpoint
+CREATE POLICY "tax_rates_insert" ON "tax_rates" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK (org_id = (select app.org_id()) and (select app.can('settings.manage')));--> statement-breakpoint
+CREATE POLICY "tax_rates_update" ON "tax_rates" AS PERMISSIVE FOR UPDATE TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('settings.manage'))) WITH CHECK (org_id = (select app.org_id()) and (select app.can('settings.manage')));--> statement-breakpoint
 CREATE POLICY "files_read" ON "files" AS PERMISSIVE FOR SELECT TO "app_user" USING (org_id = (select app.org_id()) and case when scope = 'organisation' then app.is_member() else app.can(scope || '.read') end);--> statement-breakpoint
 CREATE POLICY "files_insert" ON "files" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK (org_id = (select app.org_id()) and case when scope = 'organisation' then app.can('settings.manage') else app.can(scope || '.write') end);--> statement-breakpoint
 CREATE POLICY "files_update" ON "files" AS PERMISSIVE FOR UPDATE TO "app_user" USING (org_id = (select app.org_id()) and case when scope = 'organisation' then app.can('settings.manage') else app.can(scope || '.write') end) WITH CHECK (org_id = (select app.org_id()) and case when scope = 'organisation' then app.can('settings.manage') else app.can(scope || '.write') end);--> statement-breakpoint
@@ -646,9 +650,6 @@ CREATE POLICY "customers_update" ON "customers" AS PERMISSIVE FOR UPDATE TO "app
 CREATE POLICY "products_read" ON "products" AS PERMISSIVE FOR SELECT TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('products.read')));--> statement-breakpoint
 CREATE POLICY "products_insert" ON "products" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK (org_id = (select app.org_id()) and (select app.can('products.write')));--> statement-breakpoint
 CREATE POLICY "products_update" ON "products" AS PERMISSIVE FOR UPDATE TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('products.write'))) WITH CHECK (org_id = (select app.org_id()) and (select app.can('products.write')));--> statement-breakpoint
-CREATE POLICY "tax_rates_read" ON "tax_rates" AS PERMISSIVE FOR SELECT TO "app_user" USING (org_id = (select app.org_id()) and (select app.is_member()));--> statement-breakpoint
-CREATE POLICY "tax_rates_insert" ON "tax_rates" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK (org_id = (select app.org_id()) and (select app.can('settings.manage')));--> statement-breakpoint
-CREATE POLICY "tax_rates_update" ON "tax_rates" AS PERMISSIVE FOR UPDATE TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('settings.manage'))) WITH CHECK (org_id = (select app.org_id()) and (select app.can('settings.manage')));--> statement-breakpoint
 CREATE POLICY "invoice_lines_read" ON "invoice_lines" AS PERMISSIVE FOR SELECT TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('invoices.read')));--> statement-breakpoint
 CREATE POLICY "invoice_lines_insert" ON "invoice_lines" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK (org_id = (select app.org_id()) and (select app.can('invoices.write')));--> statement-breakpoint
 CREATE POLICY "invoice_lines_update" ON "invoice_lines" AS PERMISSIVE FOR UPDATE TO "app_user" USING (org_id = (select app.org_id()) and (select app.can('invoices.write'))) WITH CHECK (org_id = (select app.org_id()) and (select app.can('invoices.write')));--> statement-breakpoint

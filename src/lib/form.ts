@@ -1,61 +1,72 @@
 'use client';
 
-import { createFormHook } from '@tanstack/react-form';
-import { fieldContext, formContext } from '@/lib/form-context';
-import { TextField } from '@/components/forms/fields/text-field';
-import { TextareaField } from '@/components/forms/fields/textarea-field';
-import { SelectField } from '@/components/forms/fields/select-field';
-import { CheckboxField } from '@/components/forms/fields/checkbox-field';
-import { SwitchField } from '@/components/forms/fields/switch-field';
-import { RadioGroupField } from '@/components/forms/fields/radio-group-field';
-import { SliderField } from '@/components/forms/fields/slider-field';
-import { ComboboxField } from '@/components/forms/fields/combobox-field';
-import { DatePickerField, DateRangeField } from '@/components/forms/fields/date-picker-field';
-import { OtpField } from '@/components/forms/fields/otp-field';
-import { ColorField } from '@/components/forms/fields/color-field';
-import { FileUploadField } from '@/components/forms/fields/file-upload-field';
-import { CheckboxGroupField } from '@/components/forms/fields/checkbox-group-field';
-import { TagsField } from '@/components/forms/fields/tags-field';
-import { ToggleGroupField } from '@/components/forms/fields/toggle-group-field';
-import { SubmitButton } from '@/components/forms/submit-button';
+import { createFormHook, type StandardSchemaV1 } from '@tanstack/react-form';
+import { useRef } from 'react';
+import { toast } from 'sonner';
+import {
+  DayField,
+  NumberField,
+  PasswordField,
+  SelectField,
+  SubmitButton,
+  SwitchField,
+  TextareaField,
+  TextField
+} from '@/components/forms/fields';
+import type { ActionResult } from '@/core/context/define-action';
+import { useErrorText } from '@/hooks/use-action';
+import { fieldContext, formContext } from './form-context';
 
-/**
- * App-wide form hook — TanStack's createFormHook with the field components
- * registered. Fields render inside `form.AppField`:
- *
- * ```tsx
- * const form = useAppForm({ defaultValues, validators: { onSubmit: schema }, onSubmit });
- *
- * <form.AppField name='email'
- *   children={(field) => <field.TextField label='Email' type='email' />} />
- * ```
- *
- * Every component's markup is the shadcn TanStack Form doc anatomy — for
- * one-off custom fields, drop down to the raw `form.Field` render prop and
- * compose the `Field` primitives directly (see docs/forms.md).
- */
 export const { useAppForm, withForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: {
-    TextField,
-    TextareaField,
-    SelectField,
-    CheckboxField,
-    SwitchField,
-    RadioGroupField,
-    SliderField,
-    ComboboxField,
-    DatePickerField,
-    DateRangeField,
-    OtpField,
-    ColorField,
-    FileUploadField,
-    CheckboxGroupField,
-    TagsField,
-    ToggleGroupField
-  },
-  formComponents: {
-    SubmitButton
+  fieldComponents: { TextField, NumberField, PasswordField, TextareaField, SelectField, SwitchField, DayField },
+  formComponents: { SubmitButton }
+});
+
+/**
+ * A form that checks the shared schema in the browser, sends the values to a server action, and shows the
+ * server's own field errors in the same places.
+ *
+ *   const form = useActionForm({ schema: customerInput, defaultValues, action: createCustomer, onSuccess });
+ *   <form {...submitProps(form)}><form.AppField name='name'>{(field) => <field.TextField label='…' />}</form.AppField></form>
+ */
+export function useActionForm<Values, T>(options: {
+  schema: StandardSchemaV1<Values, unknown>;
+  defaultValues: Values;
+  action: (values: Values) => Promise<ActionResult<T>>;
+  onSuccess?: (data: T) => void;
+}) {
+  const errorText = useErrorText();
+  const result = useRef<{ data: T } | null>(null);
+  return useAppForm({
+    defaultValues: options.defaultValues,
+    validators: {
+      onSubmit: options.schema,
+      onSubmitAsync: async ({ value }) => {
+        const response = await options.action(value);
+        if (!response) return undefined; // redirected
+        if (response.ok) {
+          result.current = { data: response.data };
+          return undefined;
+        }
+        const fields = response.fields ?? {};
+        if (response.error !== 'invalid_input' || !Object.keys(fields).length) toast.error(errorText(response), { duration: 8000 });
+        return { form: response.error, fields: Object.fromEntries(Object.entries(fields).map(([name, message]) => [name, { message }])) } as never;
+      }
+    },
+    onSubmit: () => {
+      if (result.current) options.onSuccess?.(result.current.data);
+      result.current = null;
+    }
+  });
+}
+
+export const submitProps = (form: { handleSubmit: () => unknown }) => ({
+  noValidate: true,
+  onSubmit: (event: React.FormEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void form.handleSubmit();
   }
 });

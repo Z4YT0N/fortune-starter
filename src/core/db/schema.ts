@@ -3,6 +3,7 @@ export * from '../auth/schema';
 export * from '../organisations/schema';
 export * from '../audit/schema';
 export * from '../settings/schema';
+export * from '../documents/schema';
 export * from '../files/schema';
 export * from '../jobs/schema';
 export * from '../notifications/schema';

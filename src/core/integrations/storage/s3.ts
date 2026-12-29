@@ -1,0 +1,48 @@
+import 'server-only';
+import { AwsClient } from 'aws4fetch';
+import { env } from '@/config/env';
+import type { FileStorage } from './index';
+
+/**
+ * Any S3-compatible store: AWS S3, Cloudflare R2, MinIO, Supabase Storage. The bucket must be private and
+ * allow PUT from the app's origin in its CORS rules.
+ */
+export function s3Storage(): FileStorage {
+  const { S3_ENDPOINT, S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = env();
+  const client = new AwsClient({
+    accessKeyId: S3_ACCESS_KEY_ID!,
+    secretAccessKey: S3_SECRET_ACCESS_KEY!,
+    region: S3_REGION,
+    service: 's3'
+  });
+  const address = (key: string) => `${S3_ENDPOINT!.replace(/\/$/, '')}/${S3_BUCKET}/${key}`;
+  const request = async (key: string, init: RequestInit) => {
+    const response = await client.fetch(address(key), init);
+    if (!response.ok && response.status !== 404) throw new Error(`Storage answered ${response.status} to ${init.method}`);
+    return response;
+  };
+  return {
+    async uploadUrl(key, { contentType, size }) {
+      const url = new URL(address(key));
+      url.searchParams.set('X-Amz-Expires', '300');
+      // Size and type are part of the signature: the browser cannot send something else.
+      const signed = await client.sign(url.toString(), {
+        method: 'PUT',
+        headers: { 'content-type': contentType, 'content-length': String(size) },
+        aws: { signQuery: true, allHeaders: true }
+      });
+      return signed.url;
+    },
+    async write(key, content, contentType) {
+      await request(key, { method: 'PUT', body: content as BodyInit, headers: { 'content-type': contentType } });
+    },
+    async read(key) {
+      const response = await request(key, { method: 'GET' });
+      if (response.status === 404 || !response.body) return null;
+      return { body: response.body, size: Number(response.headers.get('content-length')) };
+    },
+    async delete(key) {
+      await request(key, { method: 'DELETE' });
+    }
+  };
+}

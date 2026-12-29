@@ -10,7 +10,8 @@ const alias = {
 export default defineConfig({
   test: {
     projects: [
-      { resolve: { alias }, test: { name: 'unit', include: ['tests/unit/**/*.test.ts', 'src/**/*.test.ts'] } },
+      // groupOrder: the groups run one after the other, each with its own number of workers.
+      { resolve: { alias }, test: { name: 'unit', include: ['tests/unit/**/*.test.ts', 'src/**/*.test.ts'], sequence: { groupOrder: 0 } } },
       {
         resolve: { alias },
         test: {
@@ -22,12 +23,13 @@ export default defineConfig({
           hookTimeout: 120_000,
           // One database, separate organisations: files can run side by side, but this laptop-friendly
           // limit keeps the connection count low.
-          maxWorkers: 2
+          maxWorkers: 2,
+          sequence: { groupOrder: 1 }
         }
       },
       {
         resolve: { alias },
-        test: { name: 'e2e', include: ['tests/e2e/**/*.test.ts'], globalSetup: 'tests/e2e/global-setup.ts', testTimeout: 90_000, hookTimeout: 180_000, maxWorkers: 1 }
+        test: { name: 'e2e', include: ['tests/e2e/**/*.test.ts'], globalSetup: 'tests/e2e/global-setup.ts', testTimeout: 90_000, hookTimeout: 180_000, maxWorkers: 1, sequence: { groupOrder: 2 } }
       }
     ]
   }

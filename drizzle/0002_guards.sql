@@ -100,6 +100,16 @@ begin
 end $$;
 --> statement-breakpoint
 
+-- May this person open a session? They need an active membership, or an invitation waiting for their address.
+create function app.may_sign_in(account uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.members m where m.user_id = account and m.status = 'active')
+    or exists (select 1 from public.invitations i join public.users u on u.email = i.email
+               where u.id = account and i.accepted_at is null and i.revoked_at is null and i.expires_at > now())
+$$;
+--> statement-breakpoint
+
 -- What an invitation link may show before anyone has signed in. Nothing else about the organisation.
 create function app.invitation_preview(hash text)
 returns table (email text, name text, org_name text, org_name_en text, has_account boolean)
@@ -143,7 +153,7 @@ begin
   return inv.org_id;
 end $$;
 --> statement-breakpoint
-grant execute on function app.create_organisation(text, text), app.invitation_preview(text), app.accept_invitation(text) to app_user;
+grant execute on function app.create_organisation(text, text), app.may_sign_in(uuid), app.invitation_preview(text), app.accept_invitation(text) to app_user;
 --> statement-breakpoint
 
 -- src/core/documents/guards.sql
@@ -153,6 +163,8 @@ grant execute on function app.create_organisation(text, text), app.invitation_pr
 create function app.currency_exponent(currency text) returns integer language sql immutable set search_path = ''
 as $$ select case when currency in ('KWD', 'BHD', 'OMR', 'JOD', 'TND', 'IQD', 'LYD') then 3
                   when currency in ('JPY', 'KRW') then 0 else 2 end $$;
+--> statement-breakpoint
+grant execute on function app.currency_exponent(text) to app_user;
 --> statement-breakpoint
 
 -- Raises `totals_mismatch` unless the lines, tax groups and totals of an invoice agree.
@@ -192,10 +204,6 @@ begin
                  from public.invoice_taxes t where t.invoice_id = inv.id)
   then perform app.fail('totals_mismatch'); end if;
 end $$;
---> statement-breakpoint
-
--- src/modules/catalog/guards.sql
-create unique index tax_rates_one_default on tax_rates (org_id) where is_default;
 --> statement-breakpoint
 
 -- src/modules/invoicing/guards.sql

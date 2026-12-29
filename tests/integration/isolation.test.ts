@@ -58,7 +58,7 @@ describe('database functions', () => {
     expect(rows.filter((row) => !row.safe)).toEqual([]);
     // The complete list of privileged functions the app may call. Review a new one before adding it here.
     expect(rows.filter((row) => row.definer && row.callable).map((row) => row.proname).sort()).toEqual([
-      'accept_invitation', 'can', 'covers_role', 'create_organisation', 'invitation_preview', 'is_member', 'my_org_ids'
+      'accept_invitation', 'can', 'covers_role', 'create_organisation', 'invitation_preview', 'is_member', 'may_sign_in', 'members_with', 'my_org_ids'
     ]);
   });
 });
