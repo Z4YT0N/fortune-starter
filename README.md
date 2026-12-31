@@ -1,5 +1,7 @@
 # Fortune Starter
 
+[![CI](https://github.com/Z4YT0N/fortune-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/Z4YT0N/fortune-starter/actions/workflows/ci.yml)
+
 A free starter kit for business systems in Saudi Arabia, Arabic first. It gives you what every such system needs on the
 first day, working and tested, so you can begin with what is particular to your client.
 
@@ -23,7 +25,8 @@ Next.js 16, React 19, TypeScript, Tailwind 4, Postgres with Drizzle, Better Auth
   [what that means and what is missing](docs/guides/zatca.md). This is not tax advice.
 - E-mail, WhatsApp, online payment and S3 storage were written from the providers' documentation and have not been tried
   with live accounts. [Try them with test accounts first](docs/guides/integrations.md).
-- The Docker image and the deployment scripts have not been used on a real server yet.
+- CI deploys the Docker image, backs it up, restores it and goes back from a broken version on every push. No live server
+  runs it yet, and the Vercel guide has not been tried.
 
 ## Run it
 

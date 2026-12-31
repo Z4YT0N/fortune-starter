@@ -3,9 +3,9 @@
 One server runs the app and its database in Docker, and nginx adds https. You need Docker with the compose plugin, git,
 nginx, certbot and curl on the server, and a domain that points to it.
 
-> The scripts in `deploy/` have not been run on a real server yet. `deploy/smoke-test.sh` runs all of them on a
-> throw-away Docker machine: deploy, first owner, PDF, backup, restore, and going back from a broken version. CI runs it
-> on every push. See that it passes before the first client depends on it.
+> `deploy/smoke-test.sh` runs these scripts on a throw-away Docker machine: deploy, first owner, PDF, backup, restore, and
+> going back from a broken version. CI does that on every push. nginx and certbot are not part of it, and no live server
+> runs the kit yet.
 
 ## First time
 
