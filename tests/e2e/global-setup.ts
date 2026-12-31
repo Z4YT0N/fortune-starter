@@ -2,6 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
+import type { TestProject } from 'vitest/node';
 import { startLocalPostgres } from '../../scripts/local-postgres';
 
 const PORT = 3199;
@@ -13,7 +14,7 @@ export const PASSWORD = 'e2e-password-1';
  * Tests the release folder that `pnpm build` made, the same one a server runs, with its own database and
  * the demo company in it.
  */
-export default async function setup() {
+export default async function setup(project: TestProject) {
   if (!existsSync(path.join(RELEASE, 'server.js'))) throw new Error('Run `pnpm build` first: these tests use the production build.');
   const database = `e2e_${process.pid}`;
   let owner = process.env.TEST_POSTGRES_URL;
@@ -23,6 +24,7 @@ export default async function setup() {
     owner = server.ownerUrl;
     stopDatabase = server.stop;
   }
+  project.provide('ownerUrl', owner);
   const admin = async (sql: string) => {
     const client = new pg.Client({ connectionString: owner });
     await client.connect();

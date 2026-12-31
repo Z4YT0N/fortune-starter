@@ -138,8 +138,9 @@ describe('the last owner', () => {
     await ownerQuery('insert into members (org_id, user_id, role_id) values ($1, $2, $3)', [company.orgId, second.userId, role]);
     const disable = (by: string, target: string) =>
       as({ userId: by, orgId: company.orgId }, (tx) => tx.update(members).set({ status: 'disabled' }).where(eq(members.userId, target)).returning());
-    const results = await Promise.all([codeOf(disable(company.userId, second.userId)), codeOf(disable(second.userId, company.userId))]);
-    expect(results.filter((code) => code === 'no error').length).toBeLessThanOrEqual(1);
+    // Whoever comes second is refused, or finds nothing to change because they are disabled by then.
+    const results = await Promise.all([disable(company.userId, second.userId), disable(second.userId, company.userId)].map((work) => work.catch(() => [])));
+    expect(results.flat()).toHaveLength(1);
     const { rows } = await ownerQuery(`select 1 from members where org_id = $1 and status = 'active'`, [company.orgId]);
     expect(rows).toHaveLength(1);
   });
