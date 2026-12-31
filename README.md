@@ -1,9 +1,29 @@
 # Fortune Starter
 
-The codebase a client system starts from: sign-in, permissions, an Arabic-first dashboard, customers, quotations,
-invoices with the Saudi QR code, payments, reports. Copy it, name it, and build what is particular to the client.
+A free starter kit for business systems in Saudi Arabia, Arabic first. It gives you what every such system needs on the
+first day, working and tested, so you can begin with what is particular to your client.
+
+![The overview in Arabic, with money owed by customers and sales by month](docs/images/overview.png)
+
+- **Accounts:** invitations, password reset, two-factor sign-in, session list
+- **Permissions:** roles in an editable matrix, checked in the server and again in the database
+- **Business:** customers, products, quotations, invoices, part payments, credit notes, reports
+- **Saudi invoices:** Arabic and bilingual PDF, exact VAT, numbers without gaps, QR code of ZATCA phase one
+- **Interface:** Arabic from right to left and English, light and dark, phone and desktop
+- **Also there:** search, notifications, files with access control, activity log, background jobs, Excel export
+- **Yours to change:** one command sets the name, colour, logo, languages and modules
 
 Next.js 16, React 19, TypeScript, Tailwind 4, Postgres with Drizzle, Better Auth.
+
+![An issued invoice with its payments](docs/images/invoice.png)
+
+## Know this first
+
+- **ZATCA phase two is not included.** Many companies must use it already:
+  [what that means and what is missing](docs/guides/zatca.md). This is not tax advice.
+- E-mail, WhatsApp, online payment and S3 storage were written from the providers' documentation and have not been tried
+  with live accounts. [Try them with test accounts first](docs/guides/integrations.md).
+- The Docker image and the deployment scripts have not been used on a real server yet.
 
 ## Run it
 
@@ -11,12 +31,13 @@ You need **Node 24** or newer, **git**, and Chrome, Edge or Chromium for PDF fil
 project brings its own Postgres for development. On Windows keep the folder's path short, such as `C:\work\my-client`.
 
 ```bash
+git clone https://github.com/Z4YT0N/fortune-starter && cd fortune-starter
 corepack enable          # makes pnpm available; on Windows in a terminal opened as administrator
 pnpm install
 pnpm dev
 ```
 
-`pnpm dev` writes `.env`, starts Postgres and opens <http://localhost:3000>. Leave it running. In a second terminal:
+`pnpm dev` writes `.env`, starts Postgres and serves <http://localhost:3000>. Leave it running. In a second terminal:
 
 ```bash
 pnpm db:seed
@@ -33,7 +54,7 @@ messages.
 1. Copy the code without its history:
 
    ```bash
-   git clone --depth 1 <address of this repository> my-client
+   git clone --depth 1 https://github.com/Z4YT0N/fortune-starter my-client
    cd my-client
    rm -rf .git && git init
    git add -A && git commit -m "Start from fortune-starter"
@@ -89,8 +110,14 @@ Fill in the company's details under Settings before you issue the first invoice.
 
 `AGENTS.md` holds the rules for people and coding agents who change the code.
 
-## Licences
+## Contributing
 
-The kit is private to FortuneCode. It contains parts of
-[next-shadcn-dashboard-starter](https://github.com/Kiranism/next-shadcn-dashboard-starter) (MIT) and the typeface IBM
-Plex Sans Arabic (SIL Open Font License). Keep the folder `licenses/` in every project.
+Issues and pull requests are welcome, in English or Arabic. Read `AGENTS.md` first; its last list says when a change is
+done. Report vulnerabilities [privately](SECURITY.md).
+
+## Licence
+
+[MIT](LICENSE). Use it for your own systems and for your clients, also commercially. Keep `LICENSE` and the folder
+`licenses/` in your copy: the kit contains parts of
+[next-shadcn-dashboard-starter](https://github.com/Kiranism/next-shadcn-dashboard-starter) (MIT) and the typeface IBM Plex
+Sans Arabic (SIL Open Font License).

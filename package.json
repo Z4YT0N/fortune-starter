@@ -2,6 +2,7 @@
   "name": "fortune-starter",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "tsx scripts/dev.ts",
